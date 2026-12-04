@@ -1,43 +1,69 @@
-config tailscale 'settings'
-	# Set whether Tailcale is enabled or not
+config main 'main'
 	option enabled '0'
-	# Set the port to listen on for incoming Tailscale packets (default 41641)
-	option port '41641'
-	# Path to config file
-	option config_path '/etc/tailscale'
-	# Default to using nftables - change below to 'iptables' if still using iptables
-	option fw_mode 'nftables'
-	# Enable stdout log
-	option log_stdout '1'
-	# Enable stderr log
-	option log_stderr '1'
-	# Accept subnet routes that other nodes advertise
-	#option accept_routes '1'
-	# Provide a hostname to use for the device instead of the one provided by the OS
-	#option hostname ''
-	# Accept DNS configuration from the admin console. (default accept)
-	option accept_dns '1'
-	# Offer to be an exit node for outbound internet traffic from the Tailscale network
-	#option advertise_exit_node '1'
-	# Provide a Tailscale IP or machine name to use as an exit node
-	#option exit_node ''
-	# Expose physical subnet routes to your entire Tailscale network (e.g. 10.0.0.0/24)
-	#list advertise_routes ''
-	# Set to '1' to disable subnet route masquerading
-	#option disable_snat_subnet_routes '1'
-	# To connect subnets within your tailnet (e.g. 192.168.1.0/24)
-	# Documentation https://tailscale.com/kb/1214/site-to-site
-	#list subnet_routes ''
-	# Set firewall zone (ts_ac_lan: Tailscale access LAN, ts_ac_wan: Tailscale access WAN:, lan_ac_ts: LAN access Tailscale, wan_ac_ts: WAN access Tailscale)
-	# Documentation https://openwrt.org/docs/guide-user/services/vpn/tailscale/start
-	#list access 'ts_ac_lan'
-	#list access 'ts_ac_wan'
-	#list access 'lan_ac_ts'
-	#list access 'wan_ac_ts'
-	# Set extra flags for enabling settings upon the initiation of Tailscale
-	# Documentation https://tailscale.com/kb/1241/tailscale-up
-	#list flags ''
-	# Provide the base URL of a custom server instead of https://controlplane.tailscale.com
-	#option login_server ''
-	# Set auth Key of custom server
-	#option authkey ''
+	option bin_dir '/usr/sbin'
+	option state_dir '/etc/tailscale'
+	option socket '/var/run/tailscale/tailscaled.sock'
+	option tun 'tailscale0'
+	option port '0'
+	option socks5 ''
+	option http_proxy ''
+	option start_delay '0'
+	option respawn_threshold '3600'
+	option respawn_timeout '5'
+	option respawn_retry '5'
+	option mode 'tun'
+	option log_enabled '1'
+	option log_limit_kb '300'
+	option log_errors_only '0'
+	option theme 'auto'
+	option tmp_dir '/tmp/tailscale'
+	option derp_preferred_region '0'
+
+config up 'up'
+	option hostname ''
+	option auth_key ''
+	option accept_dns '0'
+	option accept_routes '0'
+	option advertise_routes ''
+	option advertise_exit_node '0'
+	option exit_node ''
+	option exit_node_allow_lan '0'
+	option shields_up '0'
+	option snat_subnet_routes '1'
+	option ssh '0'
+	option operator ''
+	option login_server ''
+	option netfilter_mode 'on'
+	option stateful_filtering '0'
+
+config network 'network'
+	option iface_enabled '1'
+	option iface_name 'tailscale'
+	option zone_enabled '1'
+	option zone_name 'tailscale'
+	option masq '1'
+	option mss '1'
+	option fwd_ts_lan '1'
+	option fwd_lan_ts '1'
+	option fwd_ts_wan '0'
+	option fwd_wan_ts '0'
+	option conflicts 'overwrite'
+	option reload_network_on_stop '1'
+
+config update 'update'
+	option channel 'custom'
+	option source_order 'gitlab github r2'
+	option arch 'auto'
+	option version 'latest'
+	option file 'auto'
+	option auto_update '0'
+	option auto_rollback '1'
+	option service_wait_seconds '180'
+	option every_days '7'
+	option at_time '03:30'
+	option keep_backup '1'
+	option timeout '20'
+	option retry '2'
+	option cache_ttl '3600'
+	option dl_timeout '600'
+	option jitter '600'
