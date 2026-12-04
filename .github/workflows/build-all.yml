@@ -45,6 +45,7 @@ jobs:
           - luci-app-passwall2
           - luci-app-poweroffdevice
           - luci-app-tailscale
+          - tailscale
           - luci-app-taskplan
           - luci-app-timecontrol
           - luci-app-wechatpush
