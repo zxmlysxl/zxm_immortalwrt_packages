@@ -56,7 +56,7 @@ jobs:
             {"url":"https://github.com/tty228/luci-app-wechatpush.git","dest":"luci-app-wechatpush","branch":"master"},
             {"url":"https://github.com/gdy666/luci-app-lucky.git","dest":"lucky","branch":"main"},
             {"url":"https://github.com/EasyTier/luci-app-easytier.git","dest":"easytier","branch":"main"},
-            {"url":"https://github.com/asvow/luci-app-tailscale.git","dest":"luci-app-tailscale","branch":"main"},
+            {"url":"https://github.com/whzhni1/luci-app-tailscale.git",dir:"luci-app-tailscale","dest":"luci-app-tailscale","branch":"main"},
             {"url":"https://github.com/nikkinikki-org/OpenWrt-nikki.git","dest":"nikki","branch":"main"},
             {"url":"https://github.com/xiaorouji/openwrt-passwall-packages.git","dest":"openwrt-passwall-packages","branch":"main"},
             {"url":"https://github.com/sos801107/luci-app-ota.git","dest":"luci-app-ota","branch":"main"},
