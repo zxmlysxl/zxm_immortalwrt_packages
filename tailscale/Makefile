@@ -4,16 +4,18 @@
 # Tailscale main package: official static amd64 binaries repackaged as OpenWrt apk/ipk.
 #
 # OpenWrt 上游源里 tailscale 主包最高只到 1.104.x，够不到 1.106.x。
-# 本包直接取 Tailscale 官方 1.106.3 的 x86_64 静态 Go 二进制（无动态依赖，
-# OpenWrt amd64 直接可跑），封装成 apk/ipk，让路由器 tailscale 主包能跟
-# iPhone(1.106.3) 做 Hybrid WireGuard Handshake。
+# 本包取 Tailscale 官方最新稳定版(当前 $(PKG_VERSION)) 的 x86_64 静态 Go 二进制
+# （无动态依赖，OpenWrt amd64 直接可跑），封装成 apk/ipk，让路由器 tailscale 主包
+# 能跟 iPhone 做 Hybrid WireGuard Handshake。
 #
-# 二进制随仓库一起存放（binary/ 目录），CI 构建时离线可用，无需联网下载。
+# 二进制随仓库一起存放（binary/ 目录）；auto_repo.yml 每天自动拉取官方最新稳定版
+# 更新 binary/ + PKG_VERSION + SHA1，因此每次固件编译用的就是最新主包，无需运行时联网。
+# CI 构建离线可用，binary/SHA1 校验保证完整性。
 
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=tailscale
-PKG_VERSION:=1.106.3
+PKG_VERSION:=1.106.4
 PKG_RELEASE:=1
 
 include $(INCLUDE_DIR)/package.mk
@@ -21,7 +23,7 @@ include $(INCLUDE_DIR)/package.mk
 define Package/$(PKG_NAME)
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=Tailscale client (official 1.106.3 static amd64 binaries)
+  TITLE:=Tailscale client (official $(PKG_VERSION) static amd64 binaries)
   URL:=https://tailscale.com/
   MAINTAINER:=zuoxm
   DEPENDS:=+kmod-tun
@@ -31,7 +33,7 @@ define Package/$(PKG_NAME)
 endef
 
 define Package/$(PKG_NAME)/description
-Tailscale 1.106.3 official static amd64 binaries (tailscale + tailscaled),
+Tailscale $(PKG_VERSION) official static amd64 binaries (tailscale + tailscaled),
 repackaged as an OpenWrt apk/ipk. No dynamic dependencies; runs directly on
 x86_64 OpenWrt/iStore/ImmortalWrt.
 
@@ -40,10 +42,17 @@ complete Hybrid WireGuard Handshake with newer peers (e.g. iPhone 1.106.x).
 It intentionally conflicts with and provides the "tailscale" package name so
 that luci-app-tailscale's dependency on "+tailscale" is satisfied by this
 newer build rather than the old 1.104.x one from the OpenWrt feeds.
+
+The version is auto-updated daily by auto_repo.yml to the latest Tailscale
+official stable release.
 endef
 
+# 完整性校验：binary/ 里的两个二进制必须与 binary/*.sha1 匹配。
+# 防止仓库里的二进制被篡改/损坏（auto_repo 每天更新时也会重算 SHA1）。
 define Build/Prepare
 	mkdir -p $(PKG_BUILD_DIR)
+	@echo "Verifying tailscale binary SHA1 against binary/*.sha1 ..."
+	( cd $(CURDIR)/binary && sha1sum -c tailscale.sha1 tailscaled.sha1 )
 	cp -f $(CURDIR)/binary/tailscale $(PKG_BUILD_DIR)/tailscale
 	cp -f $(CURDIR)/binary/tailscaled $(PKG_BUILD_DIR)/tailscaled
 endef

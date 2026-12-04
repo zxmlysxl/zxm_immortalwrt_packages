@@ -217,6 +217,24 @@ jobs:
           echo "📋 同步总结:"
           echo "   成功同步: $(find . -maxdepth 2 -type f -name "*.lua" -o -name "*.js" -o -name "*.md" 2>/dev/null | grep -v ".git" | wc -l) 个文件"
 
+      # 步骤4.5：每天把 tailscale 主包(官方静态 amd64 内核)更新到最新稳定版。
+      # 查 pkgs.tailscale.com/stable 的 TarballsVersion; 若比仓库里 committed 的版本新,
+      # 就下载 amd64 tgz, 覆盖 tailscale/binary/ + bump Makefile 的 PKG_VERSION + 重算
+      # binary/*.sha1。这样每次固件编译用的 tailscale 主包都是官方最新版,
+      # 路由器内核跟得上 iPhone 的 Hybrid WireGuard Handshake, 无需固件运行时联网自更新。
+      # 网络故障不致命(保持上一版 committed 二进制), 不会拖垮整轮 auto-sync。
+      - name: Update Tailscale main package to latest stable
+        run: |
+          echo "=== 更新 tailscale 主包到官方最新稳定版 ==="
+          if [ -f scripts/update_tailscale_main_package.py ]; then
+            REPO_ROOT="$GITHUB_WORKSPACE" python3 scripts/update_tailscale_main_package.py \
+              || echo "::warning::tailscale 主包更新异常, 保持上一版"
+          else
+            echo "::warning::未找到 scripts/update_tailscale_main_package.py, 跳过"
+          fi
+          echo "--- 更新后 tailscale/Makefile 的 PKG_VERSION ---"
+          grep -E "^PKG_VERSION:=" tailscale/Makefile 2>/dev/null || true
+
       # 步骤5：提交变更
       # 同步后修复失效的包版本
       # 上游偶尔会把版本锁到"tag 存在但 release 资产为空"的版本,
