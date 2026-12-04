@@ -506,7 +506,16 @@ is_mac_addr() {
 
 # 读取 nft 集合中的元素
 set_elements() {
-    nft list set inet znetcontrol "$1" 2>/dev/null |         sed -n 's/^[[:space:]]*elements = { \(.*\) }$/\1/p' | tr ',' ' '
+    # 2.3.29 修复：nft 多元素集合的 elements 是跨行输出的，
+    # 单行 sed 匹配不到 -> 误判"回读集合里没有"并每 30s 刷屏（日志曾涨到 553MB）。
+    # 改为：抓取 elements = { 到 } 之间的全部内容，再按逗号/换行拆分。
+    nft list set inet znetcontrol "$1" 2>/dev/null | awk '
+        /elements[[:space:]]*=[[:space:]]*\{/ { inblk=1; sub(/.*\{/,""); }
+        inblk {
+            if (index($0,"}")) { sub(/\}.*/,""); print; inblk=0; next }
+            print
+        }
+    ' | tr ',' ' ' | tr -s ' ' ' ' | grep -v '^$' | tr '\n' ' '
 }
 
 # ==========================================================
