@@ -28,7 +28,10 @@ define Package/$(PKG_NAME)
   MAINTAINER:=zuoxm
   DEPENDS:=+kmod-tun
   ARCH:=x86_64
-  CONFLICTS:=tailscale
+  # 注意: 不写 CONFLICTS:=tailscale(包名==conflicts 名=自冲突),
+  # 否则 OpenWrt install_list 生成器把主包判为"自冲突"而不装入 rootfs.
+  # 靠 PROVIDES:=tailscale + 高版本(PKG_VERSION)即可在 apk 里替换官方 feed
+  # 的旧版 tailscale(同 provides 名按版本择高), 无需显式 conflict.
   PROVIDES:=tailscale
 endef
 
