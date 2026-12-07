@@ -86,7 +86,9 @@ define Package/$(PKG_NAME)/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/tailscale $(1)/usr/sbin/tailscale
 	# CLI 软链到 /usr/bin，兼容脚本里写 /usr/bin/tailscale 的调用
 	ln -sf /usr/sbin/tailscale $(1)/usr/bin/tailscale
-	ln -sf /usr/sbin/tailscaled $(1)/usr/sbin/tailscaled
+	# 注意: tailscaled 是实体二进制(守护进程), 不要软链覆盖它.
+	# 旧版误写 ln -sf /usr/sbin/tailscaled .../usr/sbin/tailscaled(指向自己),
+	# 会把刚装好的实体 tailscaled 替换成坏 self-symlink, 导致守护进程起不来.
 endef
 
 $(eval $(call BuildPackage,$(PKG_NAME)))
