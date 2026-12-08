@@ -2,8 +2,6 @@ name: Build All Packages
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '0 2 * * 0'   # 每周日 UTC 02:00 = 北京时间周一 10:00
   push:
     branches:
       - main
