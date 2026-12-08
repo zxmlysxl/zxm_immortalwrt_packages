@@ -1,9 +1,9 @@
 'use strict';
-require 'view';
-require 'form';
-require 'rpc';
-require 'ui';
-require 'uci';
+'require view';
+'require form';
+'require rpc';
+'require ui';
+'require uci';
 
 const callGetStatus = rpc.declare({ object: 'tailscale', method: 'get_status' });
 const callGetSettings = rpc.declare({ object: 'tailscale', method: 'get_settings' });
