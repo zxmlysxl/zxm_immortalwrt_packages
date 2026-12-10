@@ -1237,3 +1237,12 @@ msgstr "删除二进制文件前无法停止 Tailscale。"
 
 msgid "Failed to delete Tailscale binaries."
 msgstr "删除 Tailscale 二进制文件失败。"
+
+msgid "If you cannot scan the QR code, run on the headscale server:"
+msgstr "如果无法扫码，请在 headscale 服务器上执行："
+
+msgid "Copy native"
+msgstr "复制原生"
+
+msgid "Copy docker"
+msgstr "复制 Docker"
