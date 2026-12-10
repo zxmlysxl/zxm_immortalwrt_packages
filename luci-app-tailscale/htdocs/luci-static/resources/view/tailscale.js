@@ -14,6 +14,16 @@ const callSetupFirewall = rpc.declare({ object: 'tailscale', method: 'setup_fire
 
 let map;
 
+// 动态加载 tailscale 专属 CSS（卡片/表格/状态点样式）
+function loadTailscaleCSS() {
+	const link = document.createElement('link');
+	link.rel = 'stylesheet';
+	link.href = '/luci-static/resources/tailscale/style.css';
+	if (!document.querySelector('link[href*="tailscale/style.css"]')) {
+		document.head.appendChild(link);
+	}
+}
+
 // 简约美观的中文界面配置
 const generalConf = [
 	[form.Flag, 'service_enabled', '启用 Tailscale 服务', '开机自动启动 Tailscale。取消勾选则停止服务并移除开机自启。', { rmempty: false }],
@@ -233,6 +243,7 @@ return view.extend({
 
 	render([status = {}, rpc_settings = {}, subroutes_obj = {}]) {
 		const subroutes = subroutes_obj.routes || [];
+		loadTailscaleCSS();
 
 		map = new form.Map('tailscale', 'Tailscale',
 			'安全组网 VPN — 随时随地连接你的设备，零配置。');
