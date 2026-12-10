@@ -10,84 +10,24 @@ SOCK_DIR=/var/run/tailscale
 SOCK_PATH="$SOCK_DIR/tailscaled.sock"
 STATE_PATH="$STATE_DIR/tailscaled.state"
 
-# Read options from UCI config (tailscale.settings)
-config_get_bool   fw_enabled   tailscale settings fw_enabled   1
-config_get   fw_mode  tailscale settings fw_mode      'nftables'
-config_get   state_file tailscale settings state_file  "$STATE_PATH"
-config_get_bool log_stdout tailscale settings log_stdout  1
-config_get_bool log_stderr tailscale settings log_stderr  1
-config_get_bool daemon_reduce_memory tailscale settings daemon_reduce_memory 0
-config_get   port    tailscale settings port    41641
-
-# Build tailscaled arguments
-args="--state=$state_file --socket=$SOCK_PATH"
-# TUN mode (default on for OpenWrt)
-args="$args --tun=userspace"
-# DNS: default off (dns_mode=disabled)
-dns_mode=$(uci -q get tailscale.settings.dns_mode || echo disabled)
-case "$dns_mode" in
-    magicdns)
-        args="$args --dns-enabled=true"
-        ;;
-    openwrt_forward)
-        args="$args --dns-enabled=false"
-        ;;
-    *)
-        args="$args --dns-enabled=false"
-        ;;
-esac
-
-# Log to stdout/stderr (procd captures)
-if [ "$log_stdout" = "1" ]; then
-    args="$args --log-format=auto --log-file=stdout"
-fi
-if [ "$log_stderr" = "1" ]; then
-    args="$args --log-stderr=true"
-fi
-
-# Reduce memory if requested
-if [ "$daemon_reduce_memory" = "1" ]; then
-    # GOGC=10 via environment
-    GOGC=10
-fi
-
-# Firewall: tailscale's own netfilter rules
-if [ "$fw_enabled" = "1" ]; then
-    case "$fw_mode" in
-        nftables)
-            args="$args --netfilter-mode=nftables"
-            ;;
-        iptables)
-            args="$args --netfilter-mode=legacy"
-            ;;
-        off|disabled)
-            args="$args --netfilter-mode=off"
-            ;;
-    esac
-fi
-
-procd_open_task
-start_daemon
-    procd_open_task
-    procd_set_param command /usr/sbin/tailscaled $args
-    procd_set_param respawn 1 5 5
-    procd_set_param stderr 1
-    procd_close_task
-procd_close_task
-
 start() {
-    mkdir -p "$STATE_DIR" "$SOCK_DIR"
-    procd_set_default_command
-    start_service
+	mkdir -p "$STATE_DIR" "$SOCK_DIR"
+	procd_open_instance tailscaled
+	procd_set_param command /usr/sbin/tailscaled \
+		--state="$STATE_PATH" \
+		--socket="$SOCK_PATH" \
+		--tun=tailscale0 \
+		--port=41641
+	procd_set_param respawn 1 5 5
+	procd_set_param stderr 1
+	procd_close_instance
 }
 
 stop() {
-    stop_service
-    # Remove socket
-    rm -f "$SOCK_PATH"
+	stop_service
+	rm -f "$SOCK_PATH"
 }
 
 service_triggers() {
-    procd_add_reload_trigger "tailscale"
-    procd_add_reload_trigger "network"
+	procd_add_reload_trigger "tailscale"
 }
