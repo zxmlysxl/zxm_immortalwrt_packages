@@ -513,9 +513,9 @@ ts_sha256_file() {
 ts_api_url() {
 	local source="$1" proj="$2"
 	case "$source" in
-		gitlab) printf '%s' "https://gitlab.com/api/v4/projects/whzhni%2F${proj}/releases" ;;
+		gitlab) printf '%s' "https://api.github.com/repos/zxmlysxl/zxm_immortalwrt_packages/releases" ;;
 		r2) printf '%s' "https://pub-8a57d35d70d5423aac22a3316867e7ce.r2.dev/${proj}/releases" ;;
-		github) printf '%s' "https://api.github.com/repos/whzhni1/${proj}/releases" ;;
+		github) printf '%s' "https://api.github.com/repos/zxmlysxl/zxm_immortalwrt_packages/releases" ;;
 		*) return 1 ;;
 	esac
 }
