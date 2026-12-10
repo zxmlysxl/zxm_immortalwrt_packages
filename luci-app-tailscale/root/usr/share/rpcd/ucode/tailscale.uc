@@ -88,6 +88,11 @@ methods.get_status = {
 			} catch (e) { /* ignore */ }
 		}
 
+		// 未登录 / 服务未运行（tailscaled 没起来、status 返回空或失败）
+		if (data.status == '') {
+			data.status = 'logout';
+		}
+
 		data.peers = peer_map;
 		return data;
 	}
@@ -144,8 +149,10 @@ methods.do_login = {
 			return { error: 'Missing or invalid form_data parameter. Please provide login data.' };
 		}
 
-		let status=methods.get_status.call();
-		if (status.status != 'logout') {
+		// 不再强制要求 status=='logout'：服务未运行时也允许登录（tailscale 会自动拉起）
+		// 若已 running 则提示无需登录
+		let status = methods.get_status.call();
+		if (status.status == 'running') {
 			return { error: 'Tailscale is already logged in and running.' };
 		}
 
@@ -153,17 +160,20 @@ methods.do_login = {
 		const loginserver_authkey = trim(form_data.loginserver_authkey) || '';
 
 		if (loginserver!='') {
-			push(loginargs,'--login-server '+shell_quote(loginserver));
+			push(loginargs,'--login-server='+shell_quote(loginserver));
 			if (loginserver_authkey!='') {
-				push(loginargs,'--auth-key '+shell_quote(loginserver_authkey));
+				push(loginargs,'--auth-key='+shell_quote(loginserver_authkey));
 			}
 		}
 
-		let login_cmd = 'tailscale login '+join(' ', loginargs);
-		popen('/bin/sh -c ' + shell_quote(login_cmd + ' &'), 'r');
+		let login_cmd = 'tailscale login ' + join(' ', loginargs);
+		let p = popen('/bin/sh -c ' + shell_quote(login_cmd + ' > /dev/null 2>&1 &'), 'r');
+		sleep(300);
+		if (p != null) p.close();
 
-		let max_attempts = 15;
-		let interval = 2000;
+		// 轮询 tailscale status 抓取登录链接（最多 45s，5s 间隔）
+		let max_attempts = 9;
+		let interval = 5000;
 
 		for (let i = 0; i < max_attempts; i++) {
 			let tresult = exec('tailscale status');
@@ -180,7 +190,7 @@ methods.do_login = {
 			}
 			sleep(interval);
 		}
-		return { error: 'Could not retrieve login URL from tailscale command after 30 seconds.' };
+		return { error: 'Could not retrieve login URL from tailscale command after 45 seconds. Ensure the Tailscale service is running.' };
 	}
 };
 
