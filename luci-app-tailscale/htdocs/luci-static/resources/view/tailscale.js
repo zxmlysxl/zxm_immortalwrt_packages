@@ -14,28 +14,29 @@ const callSetupFirewall = rpc.declare({ object: 'tailscale', method: 'setup_fire
 
 let map;
 
+// 简约美观的中文界面配置
 const generalConf = [
-	[form.Flag, 'service_enabled', _('Enable Tailscale Service'), _('Start the Tailscale service on boot. Disable to stop and remove from autostart.'), { rmempty: false }],
-	[form.ListValue, 'fw_mode', _('Firewall Mode'), _('Firewall backend. Restart required for changes to take effect.'), { values: [['nftables', 'nftables'], ['iptables', 'iptables']], rmempty: false }],
-	[form.Flag, 'accept_routes', _('Accept Routes'), _('Accept subnet routes advertised by other nodes in your tailnet.'), { rmempty: false }],
-	[form.Flag, 'advertise_exit_node', _('Advertise as Exit Node'), _('Offer this router as an exit node for other tailnet members.'), { rmempty: false }],
-	[form.Flag, 'exit_node_allow_lan_access', _('Exit Node: Allow LAN Access'), _('Allow exit-node traffic to reach your local LAN.'), { rmempty: false }],
-	[form.Flag, 'runwebclient', _('Web UI (port 5252)'), _('Expose a local web UI for Tailscale on port 5252.'), { rmempty: false }],
-	[form.Flag, 'nosnat', _('Disable SNAT for Advertised Routes'), _('Turn off source-NAT for traffic destined to advertised subnets. Advanced.'), { rmempty: false }],
-	[form.Flag, 'shields_up', _('Shields Up'), _('Block all inbound connections to this node from the tailnet.'), { rmempty: false }],
-	[form.Flag, 'ssh', _('Enable Tailscale SSH'), _('Allow SSH connections via Tailscale.'), { rmempty: false }],
-	[form.ListValue, 'dns_mode', _('DNS Mode'), _('Control how DNS is handled.'), {
+	[form.Flag, 'service_enabled', '启用 Tailscale 服务', '开机自动启动 Tailscale。取消勾选则停止服务并移除开机自启。', { rmempty: false }],
+	[form.ListValue, 'fw_mode', '防火墙模式', '防火墙后端类型。修改后需重启服务才能生效。', { values: [['nftables', 'nftables（推荐）'], ['iptables', 'iptables']], rmempty: false }],
+	[form.Flag, 'accept_routes', '接受子网路由', '接受其他节点广播的子网路由，实现站点互联。', { rmempty: false }],
+	[form.Flag, 'advertise_exit_node', '作为出口节点', '允许其他节点通过本路由器访问外网。', { rmempty: false }],
+	[form.Flag, 'exit_node_allow_lan_access', '出口节点允许 LAN 访问', '允许出口流量访问本地局域网。', { rmempty: false }],
+	[form.Flag, 'runwebclient', 'Web 管理界面', '在 5252 端口提供 Tailscale 本地 Web 界面。', { rmempty: false }],
+	[form.Flag, 'nosnat', '禁用路由 SNAT', '关闭子网流量的源地址转换（高级选项）。', { rmempty: false }],
+	[form.Flag, 'shields_up', '防火墙保护', '屏蔽来自 Tailscale 网络的所有入站连接。', { rmempty: false }],
+	[form.Flag, 'ssh', '启用 Tailscale SSH', '允许通过 Tailscale 直接 SSH 连接。', { rmempty: false }],
+	[form.ListValue, 'dns_mode', 'DNS 模式', '控制 DNS 解析方式。', {
 		values: [
-			['disabled', _('Disabled (use system DNS)')],
-			['magicdns', 'MagicDNS (Tailscale-managed)'],
-			['openwrt_forward', _('OpenWrt Forward (dnsmasq)')]
+			['disabled', '禁用（使用系统 DNS）'],
+			['magicdns', 'MagicDNS（Tailscale 托管）'],
+			['openwrt_forward', 'OpenWrt 转发（dnsmasq）']
 		], rmempty: false
 	}],
-	[form.Flag, 'enable_relay', _('Peer Relay Server'), _('Run this router as a DERP/relay server. Requires public IP.'), { rmempty: false }]
+	[form.Flag, 'enable_relay', '中继服务器', '运行 DERP/中继服务，需要公网 IP。', { rmempty: false }]
 ];
 
 const daemonConf = [
-	[form.Flag, 'daemon_reduce_memory', _('Reduce Memory Usage'), _('Lower memory footprint at a small performance cost (GOGC=10).'), { rmempty: false }]
+	[form.Flag, 'daemon_reduce_memory', '降低内存占用', '以少量性能为代价降低内存使用（GOGC=10）。', { rmempty: false }]
 ];
 
 const derpMapUrl = 'https://controlplane.tailscale.com/derpmap/default';
@@ -50,18 +51,17 @@ function formatBytes(bytes) {
 }
 
 function formatLastSeen(d) {
-	if (!d) return _('N/A');
-	if (d === '0001-01-01T00:00:00Z') return _('Now');
+	if (!d) return '未知';
+	if (d === '0001-01-01T00:00:00Z') return '刚刚';
 	const t = new Date(d);
-	if (isNaN(t)) return _('Invalid Date');
+	if (isNaN(t)) return '无效时间';
 	const diff = (Date.now() - t) / 1000;
-	if (diff < 0) return t.toLocaleString();
-	if (diff < 60) return _('Just now');
+	if (diff < 0) return t.toLocaleString('zh-CN');
+	if (diff < 60) return '刚刚';
 	const mins = diff / 60, hrs = mins / 60, days = hrs / 24;
-	const fmt = (n, s, p) => `${Math.floor(n)} ${Math.floor(n) === 1 ? _(s) : _(p)} ${_('ago')}`;
-	if (mins < 60) return fmt(mins, 'minute', 'minutes');
-	if (hrs < 24) return fmt(hrs, 'hour', 'hours');
-	if (days < 30) return fmt(days, 'day', 'days');
+	if (mins < 60) return `${Math.floor(mins)} 分钟前`;
+	if (hrs < 24) return `${Math.floor(hrs)} 小时前`;
+	if (days < 30) return `${Math.floor(days)} 天前`;
 	return t.toISOString().slice(0, 10);
 }
 
@@ -82,7 +82,7 @@ async function initRegionMap() {
 		for (const rid in data.Regions) {
 			const rg = data.Regions[rid];
 			const code = (rg.RegionCode || '').toLowerCase();
-			m[code] = rg.RegionName || rg.RegionCode || `Region ${rid}`;
+			m[code] = rg.RegionName || rg.RegionCode || `区域 ${rid}`;
 		}
 		regionCodeMap = m;
 		localStorage.setItem(cacheKey, JSON.stringify({ timestamp: Date.now(), data: m }));
@@ -98,44 +98,43 @@ function fmtConn(info) {
 
 function renderStatus(status) {
 	if (!status || !status.hasOwnProperty('status'))
-		return E('em', {}, _('Collecting data ...'));
-
-	if (status.health) {
-		ui.addNotification('ts-health', E('p', {}, _('Health: %s').format(status.health)), 'warn');
-	}
+		return E('div', { class: 'ts-card' }, [
+			E('div', { class: 'ts-card-title' }, '状态'),
+			E('div', { class: 'ts-card-body' }, E('em', {}, '正在获取数据...'))
+		]);
 
 	if (status.status === 'not_installed')
 		return E('div', { class: 'ts-card' }, [
-			E('div', { class: 'ts-card-title' }, _('Status')),
-			E('div', { class: 'ts-card-body ts-error' }, [E('strong', {}, _('TAILSCALE NOT INSTALLED'))])
+			E('div', { class: 'ts-card-title' }, '状态'),
+			E('div', { class: 'ts-card-body ts-error' }, [E('strong', {}, 'Tailscale 未安装')])
 		]);
 
 	if (status.status === 'logout')
 		return E('div', { class: 'ts-card' }, [
-			E('div', { class: 'ts-card-title' }, _('Status')),
+			E('div', { class: 'ts-card-title' }, '状态'),
 			E('div', { class: 'ts-card-body ts-warning' }, [
-				E('strong', {}, _('LOGGED OUT')),
-				E('p', {}, _('Use the login button below to authenticate.'))
+				E('strong', {}, '已登出'),
+				E('p', {}, '请使用下方登录按钮进行身份验证。')
 			])
 		]);
 
 	if (status.status !== 'running')
 		return E('div', { class: 'ts-card' }, [
-			E('div', { class: 'ts-card-title' }, _('Status')),
-			E('div', { class: 'ts-card-body ts-error' }, [E('strong', {}, _('NOT RUNNING'))])
+			E('div', { class: 'ts-card-title' }, '状态'),
+			E('div', { class: 'ts-card-body ts-error' }, [E('strong', {}, '服务未运行')])
 		]);
 
 	const items = [
-		[_('Status'), E('span', { class: 'ts-badge ts-badge-success' }, _('RUNNING'))],
-		[_('Version'), status.version || 'N/A'],
-		[_('IPv4'), status.ipv4 || 'N/A'],
-		[_('IPv6'), status.ipv6 || 'N/A'],
-		[_('Tailnet'), status.domain_name || 'N/A'],
-		[_('TUN Mode'), status.TUNMode ? _('Yes') : _('No')]
+		['状态', E('span', { class: 'ts-badge ts-badge-success' }, '运行中')],
+		['版本', status.version || '未知'],
+		['IPv4', status.ipv4 || '未知'],
+		['IPv6', status.ipv6 || '未知'],
+		['Tailscale 网络', status.domain_name || '未知'],
+		['TUN 模式', status.TUNMode ? '是' : '否']
 	];
 
 	return E('div', { class: 'ts-card' }, [
-		E('div', { class: 'ts-card-title' }, _('Service Status')),
+		E('div', { class: 'ts-card-title' }, '服务状态'),
 		E('div', { class: 'ts-card-body' },
 			E('div', { class: 'ts-grid' },
 				items.map(([l, v]) => E('div', { class: 'ts-grid-item' }, [
@@ -150,29 +149,29 @@ function renderStatus(status) {
 function renderDevices(status) {
 	if (!status || status.status !== 'running')
 		return E('div', { class: 'ts-card' }, [
-			E('div', { class: 'ts-card-title' }, _('Peers')),
-			E('div', { class: 'ts-card-body ts-empty' }, status ? _('Tailscale not running') : _('Collecting data ...'))
+			E('div', { class: 'ts-card-title' }, '设备'),
+			E('div', { class: 'ts-card-body ts-empty' }, status ? 'Tailscale 未运行' : '正在获取数据...')
 		]);
 
 	const peers = status.peers;
 	if (!peers || Object.keys(peers).length === 0)
 		return E('div', { class: 'ts-card' }, [
-			E('div', { class: 'ts-card-title' }, _('Peers')),
-			E('div', { class: 'ts-card-body ts-empty' }, _('No peer devices found.'))
+			E('div', { class: 'ts-card-title' }, '设备'),
+			E('div', { class: 'ts-card-body ts-empty' }, '暂无设备连接。')
 		]);
 
 	const entries = Object.entries(peers);
-	const headers = [_('Status'), _('Host'), _('IP'), _('OS'), _('Conn'), _('↓ RX'), _('↑ TX'), _('Seen')];
+	const headers = ['状态', '设备', 'IP', '系统', '连接', '↓ 流量', '↑ 流量', '最后在线'];
 
 	return E('div', { class: 'ts-card' }, [
-		E('div', { class: 'ts-card-title' }, E('span', {}, _('Peers ') + E('small', { style: 'color:#888;' }, '(' + entries.length + ')'))),
+		E('div', { class: 'ts-card-title' }, E('span', {}, `设备 ` + E('small', { style: 'color:#888;' }, `(${entries.length})`))),
 		E('div', { class: 'ts-card-body' },
 			E('div', { class: 'ts-table-wrap' },
 				E('table', { class: 'ts-table' }, [
 					E('thead', {}, E('tr', {}, headers.map(h => E('th', {}, h)))),
 					E('tbody', {}, entries.map(([id, p]) => {
 						const dot = p.online ? (p.exit_node ? 'ts-dot-online ts-blue' : 'ts-dot-online ts-green') : 'ts-dot-online ts-gray';
-						const label = p.exit_node ? _('Exit') : (p.online ? _('Online') : _('Offline'));
+						const label = p.exit_node ? '出口' : (p.online ? '在线' : '离线');
 						return E('tr', {}, [
 							E('td', {}, E('span', { class: dot, title: label })),
 							E('td', {}, E('strong', {}, p.hostname || id)),
@@ -235,10 +234,10 @@ return view.extend({
 	render([status = {}, rpc_settings = {}, subroutes_obj = {}]) {
 		const subroutes = subroutes_obj.routes || [];
 
-		map = new form.Map('tailscale', _('Tailscale'),
-			_('Secure mesh VPN — connect your devices anywhere, with zero configuration.'));
+		map = new form.Map('tailscale', 'Tailscale',
+			'安全组网 VPN — 随时随地连接你的设备，零配置。');
 
-		// --- Status section ---
+		// --- 状态区域 ---
 		const statusSection = map.section(form.NamedSection, '_status');
 		statusSection.anonymous = true;
 		statusSection.render = function() {
@@ -248,7 +247,7 @@ return view.extend({
 				const dev = document.getElementById('ts_devices_view');
 				if (dev) dev.replaceChildren(renderDevices(res));
 
-				// Toggle button states
+				// 切换按钮状态
 				const lb = document.getElementById('ts_login_btn');
 				if (lb) lb.disabled = (res.status !== 'logout');
 				const lo = document.getElementById('ts_logout_btn');
@@ -256,17 +255,17 @@ return view.extend({
 			}), 10);
 
 			return E('div', { class: 'ts-status-section' }, [
-				E('div', { id: 'ts_status_view', class: 'ts-card' }, E('em', {}, _('Collecting data ...'))),
-				E('div', { id: 'ts_devices_view', class: 'ts-card' }, E('em', {}, _('Collecting data ...')))
+				E('div', { id: 'ts_status_view', class: 'ts-card' }, E('em', {}, '正在获取数据...')),
+				E('div', { id: 'ts_devices_view', class: 'ts-card' }, E('em', {}, '正在获取数据...'))
 			]);
 		};
 
-		// --- Settings section ---
+		// --- 设置区域 ---
 		const s = map.section(form.NamedSection, 'settings', 'settings', null);
 		s.dynamic = true;
 
-		// General tab
-		s.tab('general', _('General'));
+		// 通用设置选项卡
+		s.tab('general', '通用设置');
 		for (const [type, name, title, desc, opts] of generalConf) {
 			const o = s.taboption('general', type, name, title, desc);
 			if (opts) {
@@ -275,15 +274,15 @@ return view.extend({
 			}
 		}
 
-		const relayPort = s.taboption('general', form.Value, 'relay_server_port', _('Relay Port'), _('UDP port for peer relay service.'));
+		const relayPort = s.taboption('general', form.Value, 'relay_server_port', '中继端口', 'UDP 端口，用于中继服务。');
 		relayPort.datatype = 'port';
 		relayPort.placeholder = '40000';
 		relayPort.rmempty = false;
 		relayPort.depends('enable_relay', '1');
 
-		const en = s.taboption('general', form.ListValue, 'exit_node', _('Exit Node'),
-			_('Select a peer as exit node. When set, LAN access is implied.'));
-		en.value('', _('None'));
+		const en = s.taboption('general', form.ListValue, 'exit_node', '出口节点',
+			'选择一台设备作为出口节点。设置后允许本地局域网访问。');
+		en.value('', '无');
 		if (status.peers) {
 			Object.values(status.peers).forEach(p => {
 				if (p.exit_node_option) {
@@ -303,44 +302,44 @@ return view.extend({
 			return uci.get('tailscale', 'settings', 'exit_node') || '';
 		};
 
-		const o = s.taboption('general', form.DynamicList, 'advertise_routes', _('Advertise Routes'),
-			_('Subnet routes to advertise. Select auto-detected subnets or type custom CIDR blocks (comma-separated).'));
+		const o = s.taboption('general', form.DynamicList, 'advertise_routes', '广播路由',
+			'要广播的子网路由。可选择自动检测的子网或手动输入 CIDR（逗号分隔）。');
 		subroutes.forEach(subnet => o.value(subnet, subnet));
 		o.rmempty = true;
 
-		const fwBtn = s.taboption('general', form.Button, '_setup_firewall', _('Auto Configure Firewall'));
-		fwBtn.description = _('Creates the tailscale network interface, firewall zones and forwarding rules needed for site-to-site and exit node operation.');
+		const fwBtn = s.taboption('general', form.Button, '_setup_firewall', '自动配置防火墙');
+		fwBtn.description = '创建 Tailscale 网络接口、防火墙区域和转发规则，用于站点互联和出口节点。';
 		fwBtn.inputstyle = 'action';
 		fwBtn.onclick = function() {
 			return callSetupFirewall().then(res => {
-				ui.addNotification(null, E('p', {}, res?.message || _('Firewall applied.')), 'info');
+				ui.addNotification(null, E('p', {}, res?.message || '防火墙配置已完成。'), 'info');
 			}).catch(err => {
-				ui.addNotification(null, E('p', {}, _('Error: %s').format(err?.message || err)), 'error');
+				ui.addNotification(null, E('p', {}, `错误: ${err?.message || err}`), 'error');
 			});
 		};
 
-		// Account tab
-		s.tab('account', _('Account'));
+		// 账户选项卡
+		s.tab('account', '账户');
 		for (const [type, name, title, desc, opts] of daemonConf) {
 			const o = s.taboption('account', type, name, title, desc);
 			if (opts?.rmempty !== undefined) o.rmempty = opts.rmempty;
 		}
 
-		const loginBtn = s.taboption('account', form.Button, '_login', _('Login'), _('Get authentication URL for this device.'));
+		const loginBtn = s.taboption('account', form.Button, '_login', '登录', '获取此设备的身份验证链接。');
 		loginBtn.inputstyle = 'apply';
 		loginBtn.id = 'ts_login_btn';
 
-		const custUrl = s.taboption('account', form.Value, 'custom_login_url', _('Custom Login Server'),
-			_('Headscale or other control-plane URL. Leave empty for default Tailscale.'));
+		const custUrl = s.taboption('account', form.Value, 'custom_login_url', '自定义登录服务器',
+			'Headscale 或其他控制平面 URL。留空使用默认 Tailscale。');
 		custUrl.placeholder = '';
 		custUrl.rmempty = true;
 
-		const custKey = s.taboption('account', form.Value, 'custom_login_AuthKey', _('Custom Auth Key'),
-			_('Authentication key for custom login server.'));
+		const custKey = s.taboption('account', form.Value, 'custom_login_AuthKey', '自定义认证密钥',
+			'自定义登录服务器的认证密钥。');
 		custKey.placeholder = '';
 		custKey.rmempty = true;
 
-		const logoutBtn = s.taboption('account', form.Button, '_logout', _('Logout'), _('Disconnect and expire this node key.'));
+		const logoutBtn = s.taboption('account', form.Button, '_logout', '登出', '断开此设备与 Tailscale 网络的连接。');
 		logoutBtn.inputstyle = 'apply';
 		logoutBtn.id = 'ts_logout_btn';
 
@@ -349,10 +348,10 @@ return view.extend({
 			const ai = document.getElementById('widget.cbid.tailscale.settings.custom_login_AuthKey');
 			const win = window.open('', '_blank');
 			if (!win) {
-				ui.addTimeLimitedNotification(null, [E('p', _('Popup blocked.'))], 8000, 'error');
+				ui.addTimeLimitedNotification(null, [E('p', '弹窗被拦截。')], 8000, 'error');
 				return;
 			}
-			ui.showModal(_('Getting login URL ...'), E('em', {}, _('Please wait up to 30s.')));
+			ui.showModal('正在获取登录链接...', E('em', {}, '请稍候，最多 30 秒。'));
 			callDoLogin({
 				loginserver: ci?.value || '',
 				loginserver_authkey: ai?.value || ''
@@ -361,39 +360,39 @@ return view.extend({
 				if (res?.url) {
 					win.location.href = res.url;
 				} else {
-					win.document.body.innerHTML = '<h2>Error</h2><p>Failed to get login URL.</p>';
+					win.document.body.innerHTML = '<h2>错误</h2><p>获取登录链接失败。</p>';
 				}
 			}).catch(err => {
 				ui.hideModal();
-				win.document.body.innerHTML = '<h2>Error</h2><p>' + (err?.message || err) + '</p>';
+				win.document.body.innerHTML = '<h2>错误</h2><p>' + (err?.message || err) + '</p>';
 			});
 		};
 
 		logoutBtn.onclick = function() {
-			ui.showModal(_('Confirm Logout'), E('div', {}, [
-				E('p', {}, _('Disconnect this device from your tailnet? You will need to re-authenticate.')),
+			ui.showModal('确认登出', E('div', {}, [
+				E('p', {}, '确定要断开此设备与 Tailscale 网络的连接吗？之后需要重新验证。'),
 				E('div', { class: 'ts-modal-actions' }, [
-					E('button', { class: 'cbi-button', click: ui.hideModal }, _('Cancel')),
+					E('button', { class: 'cbi-button', click: ui.hideModal }, '取消'),
 					E('button', {
 						class: 'cbi-button cbi-button-negative',
 						click: function() {
 							ui.hideModal();
-							ui.showModal(_('Logging out ...'), E('em', {}, _('Wait.')));
+							ui.showModal('正在登出...', E('em', {}, '请稍候。'));
 							return callDoLogout().then(() => {
 								ui.hideModal();
-								ui.addTimeLimitedNotification(null, [E('p', _('Logged out.'))], 5000, 'info');
+								ui.addTimeLimitedNotification(null, [E('p', '已登出。')], 5000, 'info');
 							}).catch(err => {
 								ui.hideModal();
-								ui.addTimeLimitedNotification(null, [E('p', _('Failed: %s').format(err?.message || err))], 7000, 'error');
+								ui.addTimeLimitedNotification(null, [E('p', `登出失败: ${err?.message || err}`)], 7000, 'error');
 							});
 						}
-					}, _('Logout'))
+					}, '登出')
 				])
 			]));
 		};
 
-		// Devices tab
-		s.tab('devices', _('Devices'));
+		// 设备选项卡
+		s.tab('devices', '设备');
 		const devSec = s.taboption('devices', form.DummyValue, '_devices');
 		devSec.render = function() {
 			return E('div', { class: 'ts-card' }, renderDevices(status));
