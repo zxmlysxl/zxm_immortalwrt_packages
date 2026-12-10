@@ -350,14 +350,6 @@ const main = baseclass.singleton({
 			'<div class="run-transition" id="loginUrlWait"><span class="spinner"></span><span id="loginUrlWaitText">' + _('Getting login URL') + '</span></div>' +
 			'<div class="qr-center" id="qrCenter" style="display:none"><span class="qr-paper"><span id="qrBox"></span></span>' +
 			'<div class="stat-s">' + _('Scan to login') + '</div></div>' +
-			'<div class="stat-s" style="margin-top:4px">' +
-			'<span>' + _('If you cannot scan the QR code, run on the headscale server:') + '</span>' +
-			'<div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">' +
-			'<code id="cmdNative" style="display:none;padding:2px 6px;background:rgba(0,0,0,.15);border-radius:4px;font-size:12px">headscale auth register --auth-id <b id="authIdNative">…</b> --user &lt;user&gt;</code>' +
-			'<code id="cmdDocker" style="display:none;padding:2px 6px;background:rgba(0,0,0,.15);border-radius:4px;font-size:12px">docker exec &lt;container&gt; /ko-app/headscale auth register --auth-id <b id="authIdDocker">…</b> --user &lt;user&gt;</code>' +
-			'<button type="button" class="btn sm" id="copyCmdNative" style="display:none">' + icons.icon('copy') + ' <span>' + _('Copy native') + '</span></button>' +
-			'<button type="button" class="btn sm" id="copyCmdDocker" style="display:none">' + icons.icon('copy') + ' <span>' + _('Copy docker') + '</span></button>' +
-			'</div></div>' +
 			'<form id="authForm" autocomplete="off" novalidate><div class="field"><label>' + _('Or use AuthKey for one-click login') + '</label><div class="login-url">' +
 			'<input type="password" id="authKey" name="auth_key" autocomplete="off" placeholder="tskey-auth-…">' +
 			'<button type="submit" class="btn sm primary" id="authGo">' + icons.icon('check') + ' <span>' + _('Login') + '</span></button></div></div></form>' +
@@ -651,37 +643,13 @@ const login = baseclass.singleton({
 		this.q('#loginUrlWait').classList.remove('show', 'breathing');
 		this.q('#loginUrlWait').querySelector('.spinner').style.display = '';
 		this.q('#loginUrlWaitText').textContent = _('Getting login URL');
-		if (hasUrl) {
+		if (hasUrl)
 			this.renderQr(url);
-			this.updateAuthCmds(url);
-		}
-		else {
+		else
 			this.q('#qrBox').innerHTML = '';
-			this.q('#cmdNative').style.display = 'none';
-			this.q('#cmdDocker').style.display = 'none';
-			this.q('#copyCmdNative').style.display = 'none';
-			this.q('#copyCmdDocker').style.display = 'none';
-		}
 		this.q('#seg-logged').style.display = 'none';
 		this.q('#seg-unlogged').style.display = '';
 		this.q('#loginOverlay').classList.add('open');
-	},
-	updateAuthCmds(url) {
-		const m = url.match(/\/register\/(hskey-authreq-[^?\s]+)/);
-		if (!m) return;
-		const authId = m[1];
-		const cmdNative = this.q('#cmdNative');
-		const cmdDocker = this.q('#cmdDocker');
-		const copyNative = this.q('#copyCmdNative');
-		const copyDocker = this.q('#copyCmdDocker');
-		if (!cmdNative || !cmdDocker) return;
-		this.q('#authIdNative').textContent = authId;
-		this.q('#authIdDocker').textContent = authId;
-		// Always show both - user picks based on their deployment
-		cmdNative.style.display = '';
-		copyNative.style.display = '';
-		cmdDocker.style.display = '';
-		copyDocker.style.display = '';
 	},
 	getLoginUrl(retries, waitForLogout) {
 		if (loginUrlBusy)
@@ -821,14 +789,6 @@ const login = baseclass.singleton({
 		this.q('#loginClose').addEventListener('click', () => ov.classList.remove('open'));
 		ov.addEventListener('click', (e) => { if (e.target === ov) ov.classList.remove('open'); });
 		this.q('#copyUrlBtn').addEventListener('click', () => main.copy(this.q('#loginUrl').value));
-		this.q('#copyCmdNative').addEventListener('click', () => {
-			const el = this.q('#cmdNative');
-			if (el) main.copy(el.textContent);
-		});
-		this.q('#copyCmdDocker').addEventListener('click', () => {
-			const el = this.q('#cmdDocker');
-			if (el) main.copy(el.textContent);
-		});
 		this.q('#openUrlBtn').addEventListener('click', () => window.open(this.q('#loginUrl').value, '_blank'));
 		this.q('#logoutBtn').addEventListener('click', () => {
 			ov.classList.remove('open');
