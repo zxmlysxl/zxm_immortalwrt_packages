@@ -83,7 +83,7 @@ return view.extend({
 			'<div class="btnrow" id="dlCancelRow" style="display:none"><button type="button" class="btn sm" id="dlCancel">' + _('Cancel task') + '</button></div>' +
 			'<details class="tasklog" id="dlDet" style="display:none"><summary>' + _('Task log') + '</summary><pre class="log" id="dlLog"></pre></details></div>' +
 			'<div id="manualPanel" role="tabpanel" style="display:none"><div class="stat-s setting-desc">' + _('Choose the extracted tailscaled binary to upload.') + '</div>' +
-			'<div class="manual-resources"><div class="btnrow artifact-links"><a class="btn sm" id="githubArtifactLink" href="https://github.com/whzhni1/tailscale/releases" target="_blank" rel="noopener noreferrer">' + _('GitHub artifacts') + '</a><a class="btn sm" id="gitlabArtifactLink" href="https://gitlab.com/whzhni/tailscale/-/releases" target="_blank" rel="noopener noreferrer">' + _('GitLab artifacts') + '</a></div>' +
+			'<div class="manual-resources"><div class="btnrow artifact-links"><a class="btn sm" id="githubArtifactLink" href="https://pkgs.tailscale.com/stable" target="_blank" rel="noopener noreferrer">' + _('GitHub artifacts') + '</a><a class="btn sm" id="gitlabArtifactLink" href="https://pkgs.tailscale.com/stable" target="_blank" rel="noopener noreferrer">' + _('GitLab artifacts') + '</a></div>' +
 				'<div class="stat-s cached-download"><a id="matchedDownload" href="#" target="_blank" rel="noopener noreferrer" style="display:none"></a><span id="matchedDownloadState">' + _('Matching device download link is being resolved') + '</span></div></div>' +
 				'<div class="field"><label>' + _('Tailscale daemon binary') + '</label><input id="manualFile" class="manual-file-input" type="file" accept="*/*"><div class="stat-s" id="manualFileInfo"></div></div>' +
 			'<div class="stat-s update-hint">' + _('The file is staged in RAM, checked, then written over the installed binary before the service restarts.') + '<br>' + _('Keep a LAN session open during restart; a Tailscale-only session will disconnect.') + '<br>' + _('Manual upload does not change the online update channel.') + '</div>' +
@@ -95,7 +95,7 @@ return view.extend({
 			'<table class="tbl"><tr><th>' + _('Installed version') + '</th><td id="luciCurrent">…</td></tr>' +
 			'<tr><th>' + _('Latest version') + '</th><td id="luciTag">…</td></tr>' +
 			'<tr><th>' + _('File') + '</th><td id="luciFile">…</td></tr>' +
-			'<tr><th>' + _('Project repository') + '</th><td><a class="update-project" href="https://github.com/whzhni1/luci-app-tailscale" target="_blank" rel="noopener noreferrer">github.com/whzhni1/luci-app-tailscale</a></td></tr></table>' +
+			'<tr><th>' + _('Project repository') + '</th><td><a class="update-project" href="https://github.com/zxmlysxl/zxm_immortalwrt_packages/tree/main/luci-app-tailscale" target="_blank" rel="noopener noreferrer">zxmlysxl/zxm_immortalwrt_packages</a></td></tr></table>' +
 			'<div class="btnrow"><button type="button" class="btn sm" id="luciCheck">' + common.icons.icon('refresh') + ' <span>' + _('Check update') + '</span></button>' +
 			'<button type="button" class="btn sm primary" id="luciBtn">' + common.icons.icon('download') + ' <span>' + _('Download and install') + '</span></button></div>' +
 			'<div class="progress"><i id="lpBar"></i></div>' +
