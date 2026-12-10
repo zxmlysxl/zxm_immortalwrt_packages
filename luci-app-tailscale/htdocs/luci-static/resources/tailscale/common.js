@@ -4,7 +4,7 @@
 'require ui';
 'require uci';
 
-const ASSET_VERSION = '2.0.0-52';
+const ASSET_VERSION = '2.0.4-r1';
 const callGetStatus = rpc.declare({ object: 'tailscale', method: 'getStatus', params: ['force_refresh'] });
 const callGetStatusDerp = rpc.declare({ object: 'tailscale', method: 'getStatus', params: ['include_derp_map'] });
 const callGetConfig = rpc.declare({ object: 'tailscale', method: 'getConfig', params: ['section'] });
