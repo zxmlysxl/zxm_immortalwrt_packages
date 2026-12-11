@@ -16,7 +16,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=tailscale
 PKG_VERSION:=1.106.4
-PKG_RELEASE:=3
+PKG_RELEASE:=4
 
 include $(INCLUDE_DIR)/package.mk
 
@@ -89,9 +89,10 @@ define Package/$(PKG_NAME)/install
 	# 注意: tailscaled 是实体二进制(守护进程), 不要软链覆盖它.
 	# 旧版误写 ln -sf /usr/sbin/tailscaled .../usr/sbin/tailscaled(指向自己),
 	# 会把刚装好的实体 tailscaled 替换成坏 self-symlink, 导致守护进程起不来.
-	# init 脚本: 让 procd 管理 tailscaled 的启动/停止/重启
-	$(INSTALL_DIR) $(1)/etc/init.d
-	$(INSTALL_BIN) $(CURDIR)/root/etc/init.d/tailscale $(1)/etc/init.d/tailscale
+	# init 脚本不在本包里: /etc/init.d/tailscale 由 luci-app-tailscale 提供
+	# (完整版服务脚本, 带 firewall worker / UCI / MSCC)。
+	# 两个包同时安装同一路径会被 apk 拒绝:
+	# "trying to overwrite etc/init.d/tailscale owned by luci-app-tailscale"
 endef
 
 $(eval $(call BuildPackage,$(PKG_NAME)))
