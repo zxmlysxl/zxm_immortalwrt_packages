@@ -164,10 +164,16 @@ update_device_status() {
 process_devices() {
     [ -s $IDLIST ] || touch $IDLIST
     
-    log "开始检查设备规则..."
-    
     # 获取当前启用的规则ID
     enabled_ids=$(get_enabled_rule_ids)
+    
+    # 【静默优化】无启用规则且无 nft 残留时完全跳过，不写日志、不动 nft
+    # （旧版每 2s 都打“开始检查设备规则...”，无规则时日志被刷满）
+    if [ -z "$enabled_ids" ] && [ ! -s $IDLIST ]; then
+        return 0
+    fi
+    
+    log "开始检查设备规则..."
     
     for id in $enabled_ids; do
     rule_name=$(get_rule_name $id)
@@ -228,7 +234,10 @@ while :; do
     process_devices
     # 同步"由 MAC 规则派生出的终端 IP"集合
     # 终端 IP 可能变化（续租/静态改配），需周期性刷新双保险规则
-    znetcontrol sync >/dev/null 2>&1
+    # 【静默优化】无启用规则且无 nft 残留时跳过，避免无规则时每 2s 空刷
+    if [ -n "$(get_enabled_rule_ids)" ] || [ -s "$IDLIST" ]; then
+        znetcontrol sync >/dev/null 2>&1
+    fi
     # 【2.3.22】轮询重载标志（每 2s 醒一次，不睡 30s）：
     # 保存并应用 -> reload_service touch 标志 -> 守护 2s 内检测到 -> 立即重载。
     # 旧版 sleep 30 后才检测标志 -> 保存后最多 30s 才生效（抖动：有时快有时慢 20s+）。

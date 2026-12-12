@@ -712,7 +712,8 @@ function clearLogs() {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
-            }
+            },
+            body: JSON.stringify({ backup: logBackupEnabled })
         })
         .then(response => {
             if (!response.ok) {

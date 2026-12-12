@@ -1519,11 +1519,21 @@ function action_clear_logs()
     http.header("Pragma", "no-cache")
     http.header("Expires", "0")
     
+    -- 读取前端传来的备份开关（默认不备份，与页面默认值一致）
+    local do_backup = false
+    local req_json = http.read_json() or {}
+    if type(req_json) == "table" then
+        do_backup = (req_json.backup == "1" or req_json.backup == 1 or req_json.backup == true)
+    end
+    
     if nixio.fs.access(logfile) then
-        local timestamp = os.date("%Y%m%d_%H%M%S")
-        local backup_file = "/var/log/znetcontrol.log." .. timestamp
+        local backup_file = nil
         
-        local backup_result = os.execute(string.format('cp "%s" "%s" 2>/dev/null', logfile, backup_file))
+        if do_backup then
+            local timestamp = os.date("%Y%m%d_%H%M%S")
+            backup_file = "/var/log/znetcontrol.log." .. timestamp
+            os.execute(string.format('cp "%s" "%s" 2>/dev/null', logfile, backup_file))
+        end
         
         local fd = io.open(logfile, "w")
         if fd then
@@ -1545,7 +1555,11 @@ function action_clear_logs()
                 fd2:close()
             end
             
-            message = "日志已备份并清空，备份至: " .. backup_file
+            if do_backup and backup_file then
+                message = "日志已备份并清空，备份至: " .. backup_file
+            else
+                message = "日志已清空（未备份）"
+            end
         else
             success = false
             message = "清空日志失败"
