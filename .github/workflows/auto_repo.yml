@@ -240,6 +240,42 @@ jobs:
       # 上游偶尔会把版本锁到"tag 存在但 release 资产为空"的版本,
       # 固件编译下载时必然 404, 整轮固件报废(单次 3~4 小时)。
       # 这里在 rsync 之后自动改到可用版本并重算 PKG_HASH。
+      # 步骤4.6：把上游 Makefile 里的占位版本(null)填成真实版本。
+      # 上游(如 timsaya/openwrt-bandix)仓库里 Makefile 提交的是占位符 null,
+      # 真实版本由他们自己的 update.sh 抓 release 生成。rsync 会把占位符原样
+      # 抄进来, 导致固件编译下载 vnull 资源 404, 整轮固件报废。
+      # 这里同步后自动执行包自带的 update.sh, 把版本和 PKG_HASH 填正确。
+      - name: Run package update.sh scripts (fill placeholder versions)
+        run: |
+          echo "=== 执行包自带 update.sh, 填充占位版本 ==="
+          while IFS= read -r s; do
+            [ -n "$s" ] || continue
+            d=$(dirname "$s")
+            mf="$d/Makefile"
+            [ -f "$mf" ] || continue
+            grep -q ':=null' "$mf" || continue
+            echo "--- 发现占位版本, 执行 $s ---"
+            if bash "$s"; then
+              echo "✅ $s 执行完成"
+              grep -E '^(PKG_VERSION|RUST_BANDIX_VERSION|VERSION):=' "$mf" || true
+            else
+              echo "::warning::$s 执行失败, 保留占位版本(该包可能无法下载)"
+            fi
+          done < <(find . -name update.sh -not -path './.git/*')
+
+      # 步骤4.7：占位版本残留自检 —— 还有 ':=null' 的 Makefile 就直接失败,
+      # 避免再次静默产出"必定 404"的固件。
+      - name: Verify no placeholder versions remain
+        run: |
+          echo "=== 检查是否还有占位版本残留 ==="
+          LEFT=$(grep -rl ':=null' --include=Makefile . 2>/dev/null || true)
+          if [ -n "$LEFT" ]; then
+            echo "::error::以下 Makefile 仍含占位版本(null):"
+            echo "$LEFT"
+            exit 1
+          fi
+          echo "✅ 无占位版本残留"
+
       - name: Repair broken package versions
         run: |
           echo "=== 修复失效的包版本 ==="
