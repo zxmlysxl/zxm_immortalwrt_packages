@@ -1520,10 +1520,15 @@ function action_clear_logs()
     http.header("Expires", "0")
     
     -- 读取前端传来的备份开关（默认不备份，与页面默认值一致）
+    -- 前端 POST JSON { backup: "0"/"1" }; 兼容无 body / 非 JSON 的调用
     local do_backup = false
-    local req_json = http.read_json() or {}
-    if type(req_json) == "table" then
-        do_backup = (req_json.backup == "1" or req_json.backup == 1 or req_json.backup == true)
+    local body
+    pcall(function() body = http.content() end)
+    if type(body) == "string" and body:match("^%s*%{") then
+        local ok, j = pcall(function() return require("luci.jsonc").decode(body) end)
+        if ok and type(j) == "table" then
+            do_backup = (j.backup == "1" or j.backup == 1 or j.backup == true)
+        end
     end
     
     if nixio.fs.access(logfile) then
