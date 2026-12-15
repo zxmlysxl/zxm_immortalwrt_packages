@@ -1525,7 +1525,8 @@ function action_clear_logs()
     local body
     pcall(function() body = http.content() end)
     if type(body) == "string" and body:match("^%s*%{") then
-        local ok, j = pcall(function() return require("luci.jsonc").decode(body) end)
+        local jsonc = require("luci.jsonc")
+        local ok, j = pcall(jsonc.decode, body)
         if ok and type(j) == "table" then
             do_backup = (j.backup == "1" or j.backup == 1 or j.backup == true)
         end
