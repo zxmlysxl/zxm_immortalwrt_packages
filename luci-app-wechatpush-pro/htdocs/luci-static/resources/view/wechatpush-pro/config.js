@@ -1,4 +1,4 @@
-'use strict';
+'use strict';/* wechatpush-hosts-shim */function __wcpHostHints(raw){if(!raw||typeof raw!=='object'||typeof raw.getMACHints==='function')return raw;var macs=Object.keys(raw);function firstAddr(e){if(!e)return '';if(e.name)return e.name;var ks=['ipaddrs','ipv4','ip6addrs','ipv6'];for(var i=0;i<ks.length;i++){var v=e[ks[i]];if(v){if(Array.isArray(v)){if(v.length)return v[0];}else return v;}}return '';}function def(n,f){try{Object.defineProperty(raw,n,{value:f,enumerable:false,configurable:true,writable:true});}catch(e){}}def('getMACHints',function(){return macs.map(function(m){return [m,firstAddr(raw[m])];}).sort(function(a,b){return a[0]<b[0]?-1:(a[0]>b[0]?1:0);});});def('getIPHints',function(family){var rv=[];[['ipv4',['ipaddrs','ipv4']],['ipv6',['ip6addrs','ipv6']]].forEach(function(p){if(family&&family!=p[0])return;var hints={};macs.forEach(function(m){var e=raw[m]||{};p[1].forEach(function(k){var v=e[k];if(!v)return;if(!Array.isArray(v))v=[v];v.forEach(function(ip){hints[ip]=e.name||m;});});});Object.keys(hints).sort().forEach(function(ip){rv.push([ip,hints[ip]]);});});return rv;});return raw;}
 'require view';
 'require fs';
 'require ui';
@@ -94,7 +94,7 @@ return view.extend({
 	},
 
 	renderForwards: function (data) {
-		var hosts = data[0],
+		var hosts = __wcpHostHints(data[0]),
 			m, s, o,
 			programPath = '/usr/share/wechatpush-pro/wechatpush-pro';
 

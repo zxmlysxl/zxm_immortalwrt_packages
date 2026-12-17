@@ -285,14 +285,28 @@ jobs:
             echo "::warning::未找到 scripts/repair_package_versions.py, 跳过"
           fi
 
-      - name: Apply local patches (OpenClash unicode filename)
+      # 本地补丁保护:
+      # 上游同步用的是 rsync -av --delete, 任何本地改动都会被冲掉, 所以每次同步
+      # 之后必须重新应用本地补丁。补丁登记表在 scripts/local_patches/registry.json,
+      # 里面登记了: OpenClash 中文文件名、wechatpush-pro 的 luci hosts API 适配、
+      # lucky 的 base 配置权限放宽。
+      # 规则:
+      #   - 补丁幂等, 带标记, 已打过则跳过;
+      #   - 若检测到上游自己已经修好了(detector), 就放弃本地补丁跟随上游;
+      #   - 锚点失效只告警, 绝不阻断同步;
+      #   - 顺带对所有被同步的插件目录做 sha256 快照对比, 上游这轮改了哪些文件
+      #     写进 scripts/local_patches/last-report.md, 方便决定要不要给别的插件
+      #     也加保护。
+      - name: Apply local patches (保护本地修复, 不被上游同步覆盖)
         run: |
-          echo "=== 应用本地补丁 ==="
-          if [ -f scripts/patch_openclash_unicode_filename.py ]; then
-            python3 scripts/patch_openclash_unicode_filename.py . || echo "::warning::OpenClash 补丁脚本执行异常, 继续"
+          echo "=== 应用本地补丁 (registry) ==="
+          if [ -f scripts/apply_local_patches.py ]; then
+            python3 scripts/apply_local_patches.py . || echo "::warning::本地补丁脚本执行异常, 继续"
           else
-            echo "::warning::未找到 scripts/patch_openclash_unicode_filename.py, 跳过"
+            echo "::warning::未找到 scripts/apply_local_patches.py, 跳过"
           fi
+          echo "--- 本地补丁报告 ---"
+          cat scripts/local_patches/last-report.md 2>/dev/null || true
 
       - name: Commit and Push Changes
         run: |

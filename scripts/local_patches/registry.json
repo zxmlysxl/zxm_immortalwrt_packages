@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "comment": "本地补丁登记表。auto_repo.yml 同步上游(rsync --delete)之后会调用 scripts/apply_local_patches.py 重新应用这里的补丁。detector 用来判断上游是不是自己已经修好了 —— 如果是, 就放弃本地补丁跟随上游。",
+  "patches": [
+    {
+      "id": "openclash-unicode-filename",
+      "dest": "luci-app-openclash",
+      "kind": "external",
+      "script": "scripts/patch_openclash_unicode_filename.py",
+      "targets": [
+        "luasrc/controller/openclash.lua",
+        "Makefile"
+      ],
+      "reason": "OpenClash 后端 is_safe_filename 只认 ASCII 名字, 前端却允许中文, 中文配置名在'添加配置文件'被拒而'重命名'能过; 顺带堵住 file_path 路径穿越。",
+      "detector": {
+        "file": "luasrc/controller/openclash.lua",
+        "fixed_if_contains": [
+          "u4e00"
+        ],
+        "note": "上游已自行支持 UTF-8 文件名"
+      }
+    },
+    {
+      "id": "wechatpush-pro-hosts-shim",
+      "dest": "luci-app-wechatpush-pro",
+      "kind": "module",
+      "module": "scripts.local_patches.wechatpush_hosts_shim",
+      "targets": [
+        "htdocs/luci-static/resources/view/wechatpush-pro/config.js",
+        "Makefile"
+      ],
+      "reason": "上游 luci-base 26.322 -> 26.349 把 hosts 从普通对象换成 Hosts 实例(network.js 里 getMACHints/getIPHints 成了实例方法), 新版 tools/firewall.js 直接调 hosts.getMACHints(); 插件却把 luci-rpc getHostHints 的普通对象喂给它 -> 页面报 hosts.getMACHints is not a function。垫片给 hosts 补一层非枚举的兼容方法, 新旧 luci 都能用。",
+      "detector": {
+        "file": "htdocs/luci-static/resources/view/wechatpush-pro/config.js",
+        "fixed_if_contains": [
+          "getMACHints",
+          "getIPHints"
+        ],
+        "note": "上游已自行适配 Hosts 实例 API"
+      }
+    },
+    {
+      "id": "lucky-base-permission",
+      "dest": "lucky",
+      "kind": "module",
+      "module": "scripts.local_patches.lucky_base_permission",
+      "targets": [
+        "luci-app-lucky/root/usr/lib/lua/luci/lucky_core.lua",
+        "luci-app-lucky/Makefile"
+      ],
+      "reason": "上游 luci-app-lucky 2026-12-12 的新 base 读取逻辑要求配置 root 拥有且组/其他不可读(0600), 但 Lucky 核心 3.5.0 固定把配置写成 0666(实测 umask 077 下依然 0666) -> 页面报 Cannot safely read base configuration。放宽 root_managed 为'root 拥有 + 单硬链接', 目录检查与 admin.toml 的 0600 检查保持不变。上游改了代码却没升 PKG_RELEASE, 所以版本号一样行为却不同。",
+      "detector": {
+        "file": "luci-app-lucky/root/usr/lib/lua/luci/lucky_core.lua",
+        "fixed_if_absent": [
+          "modestr:sub(5, 5)"
+        ],
+        "fixed_if_contains": [
+          "root_managed(st, lax)"
+        ],
+        "note": "上游已放宽 base 配置权限检查"
+      }
+    }
+  ]
+}

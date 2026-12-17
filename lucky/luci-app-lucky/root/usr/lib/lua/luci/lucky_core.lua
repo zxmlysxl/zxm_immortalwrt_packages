@@ -20,8 +20,14 @@ local function write(path, data)
  local f = must(io.open(path, "wb"), "Cannot write core workspace")
  must(f:write(data), "Cannot write core workspace"); must(f:close(), "Cannot close core workspace")
 end
-local function root_managed(st)
- return st and st.uid == 0 and st.modestr:sub(5, 5) == "-" and st.modestr:sub(8, 8) == "-"
+local function root_managed(st, lax)
+ -- -- lucky-base-permission-patch
+ -- Lucky 3.5.0 核心固定把配置写成 0666(实测 umask 077 下也是 0666),
+ -- 上游 2026-12-12 的新 UI 却要求组/其他不可读(0600)才肯读 base 配置,
+ -- 结果是"永远读不到 base 配置"。这里放宽成"root 拥有 + 单硬链接"。
+ if not st or st.uid ~= 0 then return false end
+ if lax then return st.nlink == 1 end
+ return st.modestr:sub(5, 5) == "-" and st.modestr:sub(8, 8) == "-"
 end
 local function safe_target(allow_parent_links)
  -- Validate each directory on both sides of a link before executing the core
@@ -307,7 +313,7 @@ local function base_file(dir, name, limit, optional)
  local file, code = fs.lstat(path)
  if optional and not file and code == 2 then return { key = "absent" } end
  local stamp = info_key(file)
- if not stamp or not root_managed(file) or file.nlink ~= 1 or file.size < 1 or file.size > limit or
+ if not stamp or not root_managed(file, true) or file.nlink ~= 1 or file.size < 1 or file.size > limit or
     (optional and file.modedec ~= 600) then return nil end
  local data = read(path, limit + 1)
  local after = fs.lstat(path)
