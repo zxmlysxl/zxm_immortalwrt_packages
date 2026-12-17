@@ -6,15 +6,23 @@
 
 - **openclash-unicode-filename** (luci-app-openclash) -> `applied`
   - 原因: OpenClash 后端 is_safe_filename 只认 ASCII 名字, 前端却允许中文, 中文配置名在'添加配置文件'被拒而'重命名'能过; 顺带堵住 file_path 路径穿越。
-  -     - 已打过补丁, 跳过
-  -       - Makefile 版本标记已是最新
-  -     OpenClash 补丁: 无需变更
-- **wechatpush-pro-hosts-shim** (luci-app-wechatpush-pro) -> `skipped`
+  -     - 移除上游 ASCII 白名单版 is_safe_filename
+  -       - 插入 UTF-8 友好的 is_safe_filename + is_allowed_openclash_dir
+  -       - create_file 接入统一校验
+  -       - rename_file 接入统一校验并限定目录
+  -     OpenClash 补丁: 已写入 ./luci-app-openclash/luasrc/controller/openclash.lua
+  -       - 设置 PKG_RELEASE:=2
+  -     OpenClash 补丁: 已写入 ./luci-app-openclash/Makefile
+  -     /home/runner/work/zxm_immortalwrt_packages/zxm_immortalwrt_packages/./scripts/patch_openclash_unicode_filename.py:20: SyntaxWarning: "\-" is an invalid escape sequence. Such sequences will not work in the future. Did you mean "\\-"? A raw string is also an option.
+  -       /^[a-zA-Z0-9_\-\s\u4e00-\u9fa5\.]+$/, 明确允许中文, 后端这一侧才是
+- **wechatpush-pro-hosts-shim** (luci-app-wechatpush-pro) -> `applied`
   - 原因: 上游 luci-base 26.322 -> 26.349 把 hosts 从普通对象换成 Hosts 实例(network.js 里 getMACHints/getIPHints 成了实例方法), 新版 tools/firewall.js 直接调 hosts.getMACHints(); 插件却把 luci-rpc getHostHints 的普通对象喂给它 -> 页面报 hosts.getMACHints is not a function。垫片给 hosts 补一层非枚举的兼容方法, 新旧 luci 都能用。
-  - htdocs/luci-static/resources/view/wechatpush-pro/config.js 已打过垫片
-- **lucky-base-permission** (lucky) -> `skipped`
+  - htdocs/luci-static/resources/view/wechatpush-pro/config.js: hosts 兼容垫片已注入
+  - htdocs/luci-static/resources/view/wechatpush-pro/config.js: PKG_RELEASE '1' -> 2
+- **lucky-base-permission** (lucky) -> `applied`
   - 原因: 上游 luci-app-lucky 2026-12-12 的新 base 读取逻辑要求配置 root 拥有且组/其他不可读(0600), 但 Lucky 核心 3.5.0 固定把配置写成 0666(实测 umask 077 下依然 0666) -> 页面报 Cannot safely read base configuration。放宽 root_managed 为'root 拥有 + 单硬链接', 目录检查与 admin.toml 的 0600 检查保持不变。上游改了代码却没升 PKG_RELEASE, 所以版本号一样行为却不同。
-  - lucky_core.lua 已打过补丁
+  - lucky_core.lua: base 配置权限检查已放宽
+  - luci-app-lucky: PKG_RELEASE '31' -> 32
 
 ## 上游变更检测
 
