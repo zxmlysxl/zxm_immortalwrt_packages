@@ -59,6 +59,23 @@
         ],
         "note": "上游已放宽 base 配置权限检查"
       }
+    },
+    {
+      "id": "openclash-sub-info-exclude",
+      "dest": "luci-app-openclash",
+      "kind": "module",
+      "module": "scripts.local_patches.openclash_sub_info_exclude",
+      "targets": [
+        "luci-app-openclash/root/etc/openclash/custom/openclash_custom_overwrite.sh"
+      ],
+      "reason": "机场订阅的'信息行'(剩余流量/距离下次重置/套餐到期等)会被 include-all 组当成真节点吸走: url-test 选出'剩余流量：936.41 GB'当当前节点, 真实流量(raw.githubusercontent.com)走假节点卡死, 表现为 GitHub 下载 10KB/s (2026-12-17 实机排查)。修法: 在官方 custom/openclash_custom_overwrite.sh 机制里插入自定义段, 给 proxy-provider 的 exclude-filter 追加信息行正则, 配置白名单 一分机场/佐罗优选/佐罗订阅。",
+      "detector": {
+        "file": "luci-app-openclash/root/etc/openclash/custom/openclash_custom_overwrite.sh",
+        "fixed_if_contains": [
+          "剩余流量"
+        ],
+        "note": "上游 custom 脚本已自行排除信息行"
+      }
     }
   ]
 }
