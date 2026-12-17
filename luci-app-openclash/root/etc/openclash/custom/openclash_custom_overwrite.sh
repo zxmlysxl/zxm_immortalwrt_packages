@@ -12,6 +12,81 @@ LOG_FILE="/tmp/openclash.log"
 #Config Path
 CONFIG_FILE="$1"
 
+# ==========================================================
+# 【屏蔽韩国节点 + 排除订阅信息行】作用域: 一分机场.yaml
+#
+# 机场订阅自带三个韩国组:
+#   🇰🇷 韩国节点(select) / 🔯 韩国故转(fallback) / ♻️ 韩国自动(url-test)
+# 节点来自 proxy-provider(include-all + filter 正则), 机场日后新增韩国节点
+# 就会被 🌐 全部节点 / ♻️ 自动选择 这两个 include-all 组吸走。
+#
+# 另: 部分机场订阅会把"信息行"当成节点输出(剩余流量 / 距离下次重置 /
+# 套餐到期 ...), 它们同样会被 include-all 组当成真节点吸走:
+#   - url-test 会选出"剩余流量：936.41 GB"当当前节点;
+#   - 实测有真实流量(raw.githubusercontent.com, 即 clash 规则集的下载源)
+#     走了假节点"距离下次重置剩余：16 天", 挂着不动 -> GitHub 下载
+#     只有 10KB/s 甚至卡死。
+#
+# 处理三件事:
+#   1) 给 proxy-provider 加 exclude-filter —— 从源头不加载韩国节点与信息行
+#   2) 删掉韩国组
+#   3) 从所有引用了它们的组里移除这些引用
+#      (不清引用会让 mihomo 找不到组而启动失败)
+#
+# 本脚本在每次配置重建时执行, 订阅更新后依然生效。
+# ==========================================================
+
+case "$(basename "$CONFIG_FILE")" in
+    一分机场.yaml|佐罗优选.yaml|佐罗订阅.yaml) ;;
+    *) exit 0 ;;
+esac
+
+ruby -ryaml -rYAML -I "/usr/share/openclash" -E UTF-8 -e 'begin
+  Value = YAML.load_file(ARGV[0]);
+rescue Exception => e
+  YAML.LOG_ERROR("Load File Failed,【" + e.message + "】");
+end;
+
+if Value.nil? || Value == false
+  YAML.LOG_ERROR("config empty, abort overwrite");
+else
+  kr_pat = "(?i)(?:韩国|韓國|韓|首尔|首爾|🇰🇷|korea|(?:^|[^a-z])kr(?:[^a-z]|$))";
+  kr_re = Regexp.new(kr_pat);
+  # 2026-12-17: 信息行也要从 provider 源头排除; 组名清理仍只匹配韩国,
+  # 避免把正常组名误删。
+  node_pat = "(?i)(?:韩国|韓國|韓|首尔|首爾|🇰🇷|korea|(?:^|[^a-z])kr(?:[^a-z]|$)|剩余流量|流量剩余|距离下次重置|重置剩余|套餐到期|到期时间|到期日|官网|防失联|续费提醒|过期时间)";
+
+  if Value["proxy-providers"].is_a?(Hash)
+    Value["proxy-providers"].each do |pk, pv|
+      next unless pv.is_a?(Hash)
+      pv["exclude-filter"] = node_pat;
+    end
+  end
+
+  kr_names = [];
+  if Value["proxy-groups"].is_a?(Array)
+    Value["proxy-groups"].each do |g|
+      next unless g.is_a?(Hash)
+      kr_names << g["name"].to_s if kr_re.match?(g["name"].to_s)
+    end
+    unless kr_names.empty?
+      Value["proxy-groups"].reject! { |g| g.is_a?(Hash) && kr_names.include?(g["name"].to_s) };
+      Value["proxy-groups"].each do |g|
+        next unless g.is_a?(Hash) && g["proxies"].is_a?(Array)
+        g["proxies"].reject! { |p| kr_names.include?(p.to_s) };
+      end
+      YAML.LOG_TIP("屏蔽韩国节点: 已移除组 " + kr_names.join(" | "));
+    end
+  end
+
+  begin
+    YAML.dump(Value, ARGV[0]);
+  rescue Exception => e
+    YAML.LOG_ERROR("Write file failed:【" + e.message + "】");
+  end
+end
+' "$CONFIG_FILE" 2>>"$LOG_FILE"
+
     #Arguments are parsed literally, \ ; and $( ) need no escaping; code arguments must pass the
     #AST whitelist (system/send/File./ENV, backticks and %x are rejected), quoted data and
     #plain values are not affected; use a single quoted argument for a literal dollar sign
