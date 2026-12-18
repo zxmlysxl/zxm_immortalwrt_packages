@@ -1,7 +1,9 @@
 #!/bin/sh
 # luci.fovproc: 服务端读 /proc 给概览页
+# rpcd 参数: list -> $1; 方法调用 -> $1="call" $2=方法名 $3起=JSON参数, stdin 也可能是 JSON
 . /usr/share/libubox/jshn.sh
 
+method="$2"
 case "$1" in
 	list)
 		json_init
@@ -12,23 +14,27 @@ case "$1" in
 		json_dump
 		json_cleanup
 		;;
-	getArp)
-		json_init
-		json_add_string "data" "$(cat /proc/net/arp 2>/dev/null)"
-		json_dump
-		json_cleanup
-		;;
-	getConntrack)
-		json_init
-		json_add_string "data" "$(cat /proc/net/nf_conntrack 2>/dev/null)"
-		json_add_string "count" "$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null)"
-		json_dump
-		json_cleanup
-		;;
 	*)
-		json_init
-		json_add_string "error" "unknown cmd=$1"
-		json_dump
-		json_cleanup
+		case "$method" in
+			getArp)
+				json_init
+				json_add_string "data" "$(cat /proc/net/arp 2>/dev/null)"
+				json_dump
+				json_cleanup
+				;;
+			getConntrack)
+				json_init
+				json_add_string "data" "$(cat /proc/net/nf_conntrack 2>/dev/null)"
+				json_add_string "count" "$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null)"
+				json_dump
+				json_cleanup
+				;;
+			*)
+				json_init
+				json_add_string "error" "unknown: $1/$method"
+				json_dump
+				json_cleanup
+				;;
+		esac
 		;;
 esac
