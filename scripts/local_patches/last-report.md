@@ -23,6 +23,9 @@
   - 原因: 上游 luci-app-lucky 2026-12-12 的新 base 读取逻辑要求配置 root 拥有且组/其他不可读(0600), 但 Lucky 核心 3.5.0 固定把配置写成 0666(实测 umask 077 下依然 0666) -> 页面报 Cannot safely read base configuration。放宽 root_managed 为'root 拥有 + 单硬链接', 目录检查与 admin.toml 的 0600 检查保持不变。上游改了代码却没升 PKG_RELEASE, 所以版本号一样行为却不同。
   - lucky_core.lua: base 配置权限检查已放宽
   - luci-app-lucky: PKG_RELEASE '31' -> 32
+- **openclash-sub-info-exclude** (luci-app-openclash) -> `skipped`
+  - 原因: 机场订阅的'信息行'(剩余流量/距离下次重置/套餐到期等)会被 include-all 组当成真节点吸走: url-test 选出'剩余流量：936.41 GB'当当前节点, 真实流量(raw.githubusercontent.com)走假节点卡死, 表现为 GitHub 下载 10KB/s (2026-12-17 实机排查)。修法: 在官方 custom/openclash_custom_overwrite.sh 机制里插入自定义段, 给 proxy-provider 的 exclude-filter 追加信息行正则, 配置白名单 一分机场/佐罗优选/佐罗订阅。
+  - 找不到 luci-app-openclash/root/etc/openclash/custom/openclash_custom_overwrite.sh
 
 ## 上游变更检测
 
