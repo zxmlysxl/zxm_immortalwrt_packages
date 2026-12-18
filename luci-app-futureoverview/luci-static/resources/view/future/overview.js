@@ -11,19 +11,32 @@
    必须放在所有 require 之后, 否则 require 扫描器提前 break。 */
 var callFovArp = rpc.declare({ object: 'luci.fovproc', method: 'getArp', expect: { data: '' } });
 var callFovConntrack = rpc.declare({ object: 'luci.fovproc', method: 'getConntrack', expect: { data: '', count: '' } });
+function _fovUnwrap(v){
+  /* rpcd shell 脚本 json_dump 的输出在 ubus 层是 "JSON 字符串结果",
+     LuCI ubus.call 不 parse, 所以可能是 string。统一解包成对象。 */
+  if(typeof v==='string'){
+    var t=v.trim(); if(!t) return {};
+    try{ var o=JSON.parse(t); return (o&&typeof o==='object')?o:{}; }
+    catch(e){ return {}; }
+  }
+  return (v&&typeof v==='object')?v:{};
+}
 function readProcArp(){
   return callFovArp().then(function(r){
-    var d=String((r&&r.data)||'');
-    console.log('[FOV] fovproc getArp resolved, data.len='+d.length+' keys='+(r?Object.keys(r).join(','):'null'));
+    var o=_fovUnwrap(r);
+    var d=String(o.data||'');
+    console.log('[FOV] fovproc getArp resolved, type='+(typeof r)+' data.len='+d.length);
     return d;
   },
     function(e){ console.warn('[FOV] fovproc getArp FAILED: '+JSON.stringify((e&&e.message)||e)); return ''; });
 }
 function readProcConntrack(){
   return callFovConntrack().then(function(r){
-    var d=String((r&&r.data)||'');
-    console.log('[FOV] fovproc getConntrack resolved, count='+(r&&r.count)+' data.len='+d.length+' keys='+(r?Object.keys(r).join(','):'null'));
-    return { data:d, count:String((r&&r.count)||'') };
+    var o=_fovUnwrap(r);
+    var d=String(o.data||'');
+    var c=String(o.count||'');
+    console.log('[FOV] fovproc getConntrack resolved, type='+(typeof r)+' count='+c+' data.len='+d.length);
+    return { data:d, count:c };
   },
     function(e){ console.warn('[FOV] fovproc getConntrack FAILED: '+JSON.stringify((e&&e.message)||e)); return {data:'',count:''}; });
 }
