@@ -48,6 +48,7 @@ jobs:
           - luci-app-taskplan
           - luci-app-timecontrol
           - luci-app-wechatpush
+          - luci-app-wechatpush-pro
           - luci-app-wolplus
           - luci-app-wrtbwmon
           - luci-app-znetcontrol
