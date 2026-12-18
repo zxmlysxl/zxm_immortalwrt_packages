@@ -200,11 +200,7 @@ function flatLeases(raw){
 var callSvcRestart = rpc.declare({ object:'service', method:'restart',
                                     params:[ 'name', 'instance' ], expect:{} });
 
-function readSys(p){
-  var r;
-  try{ r=fs.read(p); }catch(e){ console.warn('[FOV] readSys '+p+' failed', e && e.message); r=L.resolvePromise(''); }
-  return L.resolveDefault(r, '').then(function(v){ return (v||'').trim(); });
-}
+function readSys(p){ return L.resolveDefault(fs.read(p), '').then(function(v){ return (v||'').trim(); }); }
 function safe(fn, def){ try{ var v=fn(); return (v==null)?def:v; }catch(e){ return def; } }
 
 /* 网口：照搬官方 29_ports.js 取法
@@ -340,6 +336,7 @@ function readArp(){
       if(!mac || mac==='00:00:00:00:00:00') continue;
       out[mac]={ ip:f[0], dev:f[5] };
     }
+    if(!Object.keys(out).length) console.warn('[FOV] readArp EMPTY, txt.len='+txt.length);
     return out;
   });
 }
@@ -974,10 +971,11 @@ function refreshLive(){
     /* 在线设备：ARP 应答 或 有活动连接 */
     D.staticMac=d[19]||{};
     D.ownIps=d[20]||{};
-    D.hosts=computeOnline(d[14], D.leases, d[15]||{}, d[16]||{}, d[17]||{}, D.staticMac);
+    D.hosts=computeOnline(d[14]&&d[14].hosts, D.leases, d[15]||{}, d[16]||{}, d[17]||{}, D.staticMac);
     D.onlineCount=D.hosts.length;
     D.dhcpCfg=d[18]||null;
     D.leaseMacs=macSet(D.leases);
+    console.log('[FOV] refreshLive: hosts='+(d[14]?JSON.stringify(d[14]).length:'NULL')+' arp='+(d[15]?Object.keys(d[15]).length:'NULL')+' conn='+(d[16]?Object.keys(d[16]).length:'NULL')+' => onlineCount='+D.onlineCount);
 
     var ld=D.sysinfo.load;
     D.loadTxt=Array.isArray(ld)
@@ -1051,10 +1049,11 @@ return view.extend({
     D.conntrack=parseInt(d[13])||0;
     D.staticMac=d[19]||{};
     D.ownIps=d[20]||{};
-    D.hosts=computeOnline(d[14], D.leases, d[15]||{}, d[16]||{}, d[17]||{}, D.staticMac);
+    D.hosts=computeOnline(d[14]&&d[14].hosts, D.leases, d[15]||{}, d[16]||{}, d[17]||{}, D.staticMac);
     D.onlineCount=D.hosts.length;
     D.dhcpCfg=d[18]||null;
     D.leaseMacs=macSet(D.leases);
+    console.log('[FOV] render: hosts='+(d[14]?JSON.stringify(d[14]).length:'NULL')+' arp='+(d[15]?Object.keys(d[15]).length:'NULL')+' conn='+(d[16]?Object.keys(d[16]).length:'NULL')+' leaseInfo='+(d[17]?Object.keys(d[17]).length:'NULL')+' => onlineCount='+D.onlineCount);
 
     var ld=D.sysinfo.load;
     D.loadTxt=Array.isArray(ld)
