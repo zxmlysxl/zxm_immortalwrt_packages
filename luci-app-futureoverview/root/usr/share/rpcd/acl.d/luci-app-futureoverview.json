@@ -1,6 +1,6 @@
 {
 	"luci-app-futureoverview": {
-		"description": "Grant read-only access to system overview",
+		"description": "Grant read-only access to system overview + /proc readers (arp/conntrack)",
 		"mainmenu": false,
 		"read": {
 			"cnst": {
@@ -23,9 +23,11 @@
 				"read": null,
 				"getHostHints": null
 			},
-			"luci.fovproc": {
-				"getArp": null,
-				"getConntrack": null
+			"ubus": {
+				"luci.fovproc": [
+					"getArp",
+					"getConntrack"
+				]
 			}
 		}
 	}
