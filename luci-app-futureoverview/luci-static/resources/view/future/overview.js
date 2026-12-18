@@ -269,10 +269,11 @@ function parseConnIps(txt){
 function fetchConnIps(){
   return readSys('/proc/sys/net/netfilter/nf_conntrack_count').then(function(cnt){
     var n=parseInt(cnt,10);
-    if(!isFinite(n) || n>8000) return {};
+    if(!isFinite(n)){ console.warn('[FOV] conntrack count unreadable: '+String(cnt)); return {}; }
+    if(n>8000) return {};
     return L.resolveDefault(fs.read('/proc/net/nf_conntrack'), '').then(function(v){
       var c=parseConnIps(v);
-      if(!c && Object.keys(c).length===0){ console.warn('[FOV] nf_conntrack parse empty, conntrack_count='+n); }
+      if(Object.keys(c).length===0){ console.warn('[FOV] nf_conntrack parse empty, cnt='+n+' fileLen='+String(v||'').length); }
       return c;
     });
   });
@@ -538,6 +539,9 @@ function computeOnline(hosts, leases, arp, conn, leaseInfo, staticMacs){
     var lf=leaseInfo[lk];
     put(byMac, lk, lf.hostname||'', lf.ip||'', '', lf.last_activity||0);
   }
+  /* ARP/conntrack 两个实时源是否都为空（/proc 读不到时兜底：宁多勿零） */
+  var arpEmpty=!Object.keys(arp).length;
+  var connEmpty=!Object.keys(conn).length;
   var out=[];
   for(var k in byMac){
     if(!Object.prototype.hasOwnProperty.call(byMac,k)) continue;
@@ -548,10 +552,11 @@ function computeOnline(hosts, leases, arp, conn, leaseInfo, staticMacs){
       if(li.hostname && !d.name) d.name=li.hostname;
       if(li.last_activity) d.last_online=li.last_activity;
     }
-    /* ARP 无应答且无活动连接 -> 视为离线 */
-    if(!arp[k] && !(d.ip && conn[d.ip])) continue;
+    /* ARP 无应答且无活动连接 -> 视为离线。
+       但 arp/conn 两个源都读空时（/proc 读取失败），跳过过滤，保留全部已知设备。 */
+    if(!arpEmpty && !connEmpty && !arp[k] && !(d.ip && conn[d.ip])) continue;
     /* 没有租约估算值、但 conntrack 在线或已配静态租约 => 视为此刻在线 */
-    if(!d.last_online && (conn[d.ip] || (staticMacs && staticMacs[d.mac])))
+    if(!d.last_online && (conn[d.ip] || (staticMacs && staticMacs[d.mac]) || (arpEmpty&&connEmpty)))
       d.last_online=Date.now()-5*60*1000;
     out.push(d);
   }
