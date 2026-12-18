@@ -9,8 +9,11 @@
 /* /proc 服务端读取: LuCI fs.read 在此固件对 /proc 返回空,
    照 bandix 的 rpcd shell 脚本模式, 服务端 luci.fovproc 直接 cat /proc。
    必须放在所有 require 之后, 否则 require 扫描器提前 break。 */
-var callFovArp = rpc.declare({ object: 'luci.fovproc', method: 'getArp', expect: { data: '' } });
-var callFovConntrack = rpc.declare({ object: 'luci.fovproc', method: 'getConntrack', expect: { data: '', count: '' } });
+/* rpcd shell 脚本插件: ubus 结果可能是 json_dump 的 JSON 文本 (string) 或已解析对象。
+   不用 expect (expect 会对字符串做 ret['data'] 取 undefined 再回退默认值, 导致丢数据)。
+   前端 _fovUnwrap 统一把 string 结果 JSON.parse 成对象再取 data/count。 */
+var callFovArp = rpc.declare({ object: 'luci.fovproc', method: 'getArp' });
+var callFovConntrack = rpc.declare({ object: 'luci.fovproc', method: 'getConntrack' });
 function _fovUnwrap(v){
   /* rpcd shell 脚本 json_dump 的输出在 ubus 层是 "JSON 字符串结果",
      LuCI ubus.call 不 parse, 所以可能是 string。统一解包成对象。
