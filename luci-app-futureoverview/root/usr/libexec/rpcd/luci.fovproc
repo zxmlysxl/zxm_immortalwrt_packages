@@ -1,5 +1,5 @@
 #!/bin/sh
-# luci.fovproc: 服务端读 /proc 给概览页 (照 bandix dispatch 模式)
+# luci.fovproc: 服务端读 /proc 给概览页 (照 bandix dispatch)
 . /usr/share/libubox/jshn.sh
 
 case "$1" in
@@ -15,19 +15,22 @@ case "$1" in
 	call)
 		case "$2" in
 			getArp)
+				ARP=$(cat /proc/net/arp 2>/dev/null)
+				echo "fovproc getArp called, len=${#ARP}" >&2
 				json_init
-				json_add_string "data" "$(cat /proc/net/arp 2>/dev/null)"
+				json_add_string "data" "$ARP"
 				json_dump
 				json_cleanup
 				;;
 			getConntrack)
-				json_init
-				json_add_string "count" "$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null)"
-				# /proc 全量大时经 $(...) 走 jshn 会触发 execve argv 上限, 只回传
-				# 局域网相关且非 TIME_WAIT 的行 (在线判定只关心 LAN 源 IP), 上限 64KB
+				CNT=$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null)
 				awk '!/TIME_WAIT/ && (/src=192\.168\./ || /dst=192\.168\./)' /proc/net/nf_conntrack 2>/dev/null | head -c 65536 > /tmp/.fov_conn.$$
-				json_add_string "data" "$(cat /tmp/.fov_conn.$$ 2>/dev/null)"
+				DATA=$(cat /tmp/.fov_conn.$$ 2>/dev/null)
 				rm -f /tmp/.fov_conn.$$
+				echo "fovproc getConntrack called, count=$CNT dataLen=${#DATA}" >&2
+				json_init
+				json_add_string "count" "$CNT"
+				json_add_string "data" "$DATA"
 				json_dump
 				json_cleanup
 				;;
@@ -40,9 +43,17 @@ case "$1" in
 		esac
 		;;
 	*)
-		json_init
-		json_add_string "error" "unknown cmd=$1"
-		json_dump
-		json_cleanup
+		# 兼容 $1 直接是方法名的情况
+		case "$1" in
+			getArp|getConntrack)
+				$0 call "$1"
+				;;
+			*)
+				json_init
+				json_add_string "error" "unknown cmd=$1"
+				json_dump
+				json_cleanup
+				;;
+		esac
 		;;
 esac
