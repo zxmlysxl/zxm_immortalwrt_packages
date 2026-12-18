@@ -1,6 +1,5 @@
 #!/bin/sh
-# luci.fovproc: 服务端读 /proc 给概览页 (fs.read 在此固件读 /proc 返回空,
-# 改走 shell cat, 无权限问题)。照 bandix 的 rpcd shell 脚本模式。
+# luci.fovproc: 服务端读 /proc 给概览页
 . /usr/share/libubox/jshn.sh
 
 case "$1" in
@@ -28,7 +27,7 @@ case "$1" in
 		;;
 	*)
 		json_init
-		json_add_string "error" "unknown"
+		json_add_string "error" "unknown cmd=$1"
 		json_dump
 		json_cleanup
 		;;
