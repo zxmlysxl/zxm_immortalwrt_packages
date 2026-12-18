@@ -31,12 +31,12 @@ case "$1" in
 					# 条目过多时不全量回传 /proc, 只给 count, 前端按"在线未知多"处理
 					json_add_string "data" ""
 				else
-					awk '!/TIME_WAIT/ && (/src=192\.168\./ || /dst=192\.168\./)' /proc/net/nf_conntrack 2>/dev/null | head -c 65536 | {
-						while IFS= read -r ln; do printf '%s\n' "$ln"; done
-					} > /tmp/.fov_conntrack.$$
-					DATA=$(cat /tmp/.fov_conntrack.$$); rm -f /tmp/.fov_conntrack.$$
-					json_add_string "data" "$DATA"
-				}
+					# 只回传 LAN 相关且非 TIME_WAIT 条目, 经临时文件中转, 上限 64KB,
+					# 避免全量 /proc 经 $(...) 走 jshn 触发 execve argv 限制
+					awk '!/TIME_WAIT/ && (/src=192\.168\./ || /dst=192\.168\./)' /proc/net/nf_conntrack 2>/dev/null | head -c 65536 > /tmp/.fov_conntrack.$$
+					json_add_string "data" "$(cat /tmp/.fov_conntrack.$$ 2>/dev/null)"
+					rm -f /tmp/.fov_conntrack.$$
+				fi
 				json_dump
 				json_cleanup
 				;;
