@@ -20,7 +20,6 @@ case "$1" in
 		input=""
 		if read -t 1 -r input; then :; fi
 		ARP=$(cat /proc/net/arp 2>/dev/null)
-		echo "fovproc getArp len=${#ARP}" >&2
 		json_init
 		json_add_string "data" "$ARP"
 		json_dump
@@ -33,7 +32,6 @@ case "$1" in
 		awk '!/TIME_WAIT/ && (/src=192\.168\./ || /dst=192\.168\./)' /proc/net/nf_conntrack 2>/dev/null | head -c 65536 > /tmp/.fov_conn.$$
 		DATA=$(cat /tmp/.fov_conn.$$ 2>/dev/null)
 		rm -f /tmp/.fov_conn.$$
-		echo "fovproc getConntrack count=$CNT dataLen=${#DATA}" >&2
 		json_init
 		json_add_string "count" "$CNT"
 		json_add_string "data" "$DATA"
@@ -45,7 +43,8 @@ case "$1" in
 # 入参 ip, curl --head http/https, 命中返回 scheme, 否则 ""
 		input=""
 		if read -t 1 -r input; then :; fi
-		IP=$(jsonfilter -s "$input" -e '@.params.ip' 2>/dev/null || true)
+		IP=$(jsonfilter -s "$input" -e '@.ip' 2>/dev/null || true)
+		[ -n "$IP" ] || IP=$(jsonfilter -s "$input" -e '@.params.ip' 2>/dev/null || true)
 		SCHEME=''
 		if echo "$IP" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; then
 			if command -v curl >/dev/null 2>&1; then
@@ -53,7 +52,6 @@ case "$1" in
 				[ -z "$SCHEME" ] && curl --head --silent --fail --connect-timeout 2 -m 4 "https://$IP" >/dev/null 2>&1 && SCHEME=https
 			fi
 		fi
-		echo "fovproc probeWeb ip=$IP scheme=$SCHEME" >&2
 		json_init
 		json_add_string "ip" "$IP"
 		json_add_string "scheme" "$SCHEME"

@@ -14,6 +14,7 @@
    前端 _fovUnwrap 统一把 string 结果 JSON.parse 成对象再取 data/count。 */
 var callFovArp = rpc.declare({ object: 'luci.fovproc', method: 'getArp' });
 var callFovConntrack = rpc.declare({ object: 'luci.fovproc', method: 'getConntrack' });
+var callFovProbeWeb = rpc.declare({ object: 'luci.fovproc', method: 'probeWeb', params: [ 'ip' ] });
 function _fovUnwrap(v){
   /* rpcd shell 脚本 json_dump 的输出在 ubus 层是 "JSON 字符串结果",
      LuCI ubus.call 不 parse, 所以可能是 string。统一解包成对象。
@@ -790,7 +791,7 @@ function buildHTML(){
 /* 探测设备 Web 管理页 (照 wechatpush-pro check_http_access):
    逐台 curl --head http://ip 与 https://ip, 命中哪个存哪个。
    只对在线设备、非路由器自身探测; 结果缓存 60s 不重复打。 */
-var _webProbe={ cache:{}, running:false };
+var _webProbe={ cache:{}, running:0 };
 function probeWeb(hosts){
   var targets=[];
   for(var i=0;i<hosts.length;i++){
@@ -803,14 +804,14 @@ function probeWeb(hosts){
     targets.push(h.ip);
   }
   if(!targets.length) return;
-  if(_webProbe.running) return;
-  _webProbe.running=true;
+  if(_webProbe.running && Date.now()-_webProbe.running < 20000) return;
+  _webProbe.running=Date.now();
   var remaining=targets.length;
   targets.forEach(function(ip){
     var done=function(){
-      if(--remaining===0) _webProbe.running=false;
+      if(--remaining===0) _webProbe.running=0;
     };
-    L.ubus.call('luci.fovproc','probeWeb',{ip:ip}).then(function(r){
+    callFovProbeWeb(ip).then(function(r){
       var o=_fovUnwrap(r);
       var scheme=String(o.scheme||'');
       _webProbe.cache[ip]={ scheme:scheme, ts:Date.now() };
@@ -1200,7 +1201,14 @@ return view.extend({
     ]);
 
     window.setInterval(tick,1000);
-    window.setTimeout(function(){ tick(); renderUsers(); bindSetStatic(); bindUserToggle(); },0);
+    /* 首屏：先绑定折叠/按钮再填设备明细（probeWeb 若异常也不能阻断绑定） */
+    window.setTimeout(function(){ tick(); bindUserToggle(); bindSetStatic(); renderUsers(); },0);
+    /* render() 在 LuCI attach 之前执行：多重兜底确保设备明细进入即可点击 */
+    try{ requestAnimationFrame(function(){ bindUserToggle(); }); }catch(e){}
+    window.setTimeout(function(){ bindUserToggle(); },200);
+    window.setTimeout(function(){ bindUserToggle(); },1000);
+    /* 进入页面立即刷新一次在线设备数（首屏 load 已有数据，这里再取一次最新值） */
+    window.setTimeout(function(){ try{ refreshLive(); }catch(e){} },300);
 
     watchTheme(root);
     bindUserToggle();
