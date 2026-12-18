@@ -25,8 +25,18 @@ case "$1" in
 				;;
 			getConntrack)
 				json_init
-				json_add_string "data" "$(cat /proc/net/nf_conntrack 2>/dev/null)"
-				json_add_string "count" "$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null)"
+				CNT=$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null)
+				json_add_string "count" "$CNT"
+				if [ -n "$CNT" ] && [ "$CNT" -gt 6000 ] 2>/dev/null; then
+					# 条目过多时不全量回传 /proc, 只给 count, 前端按"在线未知多"处理
+					json_add_string "data" ""
+				else
+					awk '!/TIME_WAIT/ && (/src=192\.168\./ || /dst=192\.168\./)' /proc/net/nf_conntrack 2>/dev/null | head -c 65536 | {
+						while IFS= read -r ln; do printf '%s\n' "$ln"; done
+					} > /tmp/.fov_conntrack.$$
+					DATA=$(cat /tmp/.fov_conntrack.$$); rm -f /tmp/.fov_conntrack.$$
+					json_add_string "data" "$DATA"
+				}
 				json_dump
 				json_cleanup
 				;;
