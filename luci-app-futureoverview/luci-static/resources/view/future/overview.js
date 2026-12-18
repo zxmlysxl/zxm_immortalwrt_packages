@@ -12,14 +12,14 @@
 var callFovArp = rpc.declare({ object: 'luci.fovproc', method: 'getArp', expect: { data: '' } });
 var callFovConntrack = rpc.declare({ object: 'luci.fovproc', method: 'getConntrack', expect: { data: '', count: '' } });
 function readProcArp(){
-  return L.resolveDefault(callFovArp(), {data:''})
-    .then(function(r){ return String((r&&r.data)||''); })
-    .catch(function(e){ console.warn('[FOV] fovproc getArp failed: '+((e&&e.message)||e)); return ''; });
+  return callFovArp().then(function(r){ return String((r&&r.data)||''); },
+    function(e){ console.warn('[FOV] fovproc getArp FAILED: '+JSON.stringify((e&&e.message)||e)); return ''; })
+    .catch(function(e){ return ''; });
 }
 function readProcConntrack(){
-  return L.resolveDefault(callFovConntrack(), {data:'',count:''})
-    .then(function(r){ return { data:String((r&&r.data)||''), count:String((r&&r.count)||'') }; })
-    .catch(function(e){ console.warn('[FOV] fovproc getConntrack failed: '+((e&&e.message)||e)); return {data:'',count:''}; });
+  return callFovConntrack().then(function(r){ return { data:String((r&&r.data)||''), count:String((r&&r.count)||'') }; },
+    function(e){ console.warn('[FOV] fovproc getConntrack FAILED: '+JSON.stringify((e&&e.message)||e)); return {data:'',count:''}; })
+    .catch(function(e){ return {data:'',count:''}; });
 }
 
 var callBoard    = rpc.declare({ object: 'system', method: 'board' });
