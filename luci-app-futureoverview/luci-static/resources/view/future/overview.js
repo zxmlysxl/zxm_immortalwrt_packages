@@ -787,6 +787,65 @@ function buildHTML(){
 }
 
 
+/* 探测设备 Web 管理页 (照 wechatpush-pro check_http_access):
+   逐台 curl --head http://ip 与 https://ip, 命中哪个存哪个。
+   只对在线设备、非路由器自身探测; 结果缓存 60s 不重复打。 */
+var _webProbe={ cache:{}, running:false };
+function probeWeb(hosts){
+  var targets=[];
+  for(var i=0;i<hosts.length;i++){
+    var h=hosts[i];
+    if(!h.ip) continue;
+    if(D.ownIps && D.ownIps[h.ip]) continue;
+    var hit=_webProbe.cache[h.ip];
+    var fresh=hit && hit.ts && (Date.now()-hit.ts<60000);
+    if(fresh) continue;
+    targets.push(h.ip);
+  }
+  if(!targets.length) return;
+  if(_webProbe.running) return;
+  _webProbe.running=true;
+  var remaining=targets.length;
+  targets.forEach(function(ip){
+    var done=function(){
+      if(--remaining===0) _webProbe.running=false;
+    };
+    L.ubus.call('luci.fovproc','probeWeb',{ip:ip}).then(function(r){
+      var o=_fovUnwrap(r);
+      var scheme=String(o.scheme||'');
+      _webProbe.cache[ip]={ scheme:scheme, ts:Date.now() };
+      if(scheme){
+        var el=document.getElementById('fov-users');
+        if(el) _markWebLinks(el);
+      }
+      done();
+    },function(){ done(); });
+  });
+}
+function _markWebLinks(root){
+  var cells=root.querySelectorAll('td[data-webip]');
+  for(var i=0;i<cells.length;i++){
+    var ip=cells[i].getAttribute('data-webip');
+    if(!ip) continue;
+    var c=_webProbe.cache[ip];
+    var a=cells[i].querySelector('a.fov-web');
+    if(c && c.scheme){
+      if(!a){
+        a=document.createElement('a');
+        a.className='fov-web';
+        a.href=c.scheme+'://'+ip;
+        a.target='_blank';
+        a.rel='noreferrer noopener';
+        a.textContent=ip;
+        cells[i].innerHTML='';
+        cells[i].appendChild(a);
+      }
+    } else if(a){
+      cells[i].textContent=ip;
+    }
+  }
+}
+
 /* ================= 在线设备明细 ================= */
 function renderUsers(){
   var el=document.getElementById('fov-users');
@@ -820,10 +879,12 @@ function renderUsers(){
       cell='<span class="fov dimtxt">-</span>';
     }
     t+='<tr><td>'+esc(h.name||'(未知)')+'</td><td>'+esc(h.mac)+'</td>'+
-       '<td class="hl">'+(h.ip?esc(h.ip):'-')+'</td><td>'+esc(h.dev||'-')+
+       '<td class="hl" data-webip="'+esc(h.ip||'')+'">'+(h.ip?esc(h.ip):'-')+'</td><td>'+esc(h.dev||'-')+
        '</td><td>'+esc(last)+'</td><td>'+cell+'</td></tr>';
   }
   el.innerHTML=t+'</table>';
+  _markWebLinks(el);
+  probeWeb(hs);
 }
 
 /* ---- 主题适配 ----

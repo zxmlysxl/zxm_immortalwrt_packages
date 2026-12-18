@@ -9,6 +9,8 @@ case "$1" in
 	json_close_object
 	json_add_object "getConntrack"
 	json_close_object
+	json_add_object "probeWeb"
+	json_close_object
 	json_dump
 	json_cleanup
 	;;
@@ -35,6 +37,26 @@ case "$1" in
 		json_init
 		json_add_string "count" "$CNT"
 		json_add_string "data" "$DATA"
+		json_dump
+		json_cleanup
+		;;
+	"probeWeb")
+# 探测设备 Web 管理页 (照 wechatpush-pro check_http_access):
+# 入参 ip, curl --head http/https, 命中返回 scheme, 否则 ""
+		input=""
+		if read -t 1 -r input; then :; fi
+		IP=$(jsonfilter -s "$input" -e '@.params.ip' 2>/dev/null || true)
+		SCHEME=''
+		if echo "$IP" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; then
+			if command -v curl >/dev/null 2>&1; then
+				curl --head --silent --fail --connect-timeout 2 -m 4 "http://$IP" >/dev/null 2>&1 && SCHEME=http
+				[ -z "$SCHEME" ] && curl --head --silent --fail --connect-timeout 2 -m 4 "https://$IP" >/dev/null 2>&1 && SCHEME=https
+			fi
+		fi
+		echo "fovproc probeWeb ip=$IP scheme=$SCHEME" >&2
+		json_init
+		json_add_string "ip" "$IP"
+		json_add_string "scheme" "$SCHEME"
 		json_dump
 		json_cleanup
 		;;
