@@ -1,0 +1,35 @@
+#!/bin/sh
+# luci.fovproc: 服务端读 /proc 给概览页 (fs.read 在此固件读 /proc 返回空,
+# 改走 shell cat, 无权限问题)。照 bandix 的 rpcd shell 脚本模式。
+. /usr/share/libubox/jshn.sh
+
+case "$1" in
+	list)
+		json_init
+		json_add_object "getArp"
+		json_close_object
+		json_add_object "getConntrack"
+		json_close_object
+		json_dump
+		json_cleanup
+		;;
+	getArp)
+		json_init
+		json_add_string "data" "$(cat /proc/net/arp 2>/dev/null)"
+		json_dump
+		json_cleanup
+		;;
+	getConntrack)
+		json_init
+		json_add_string "data" "$(cat /proc/net/nf_conntrack 2>/dev/null)"
+		json_add_string "count" "$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null)"
+		json_dump
+		json_cleanup
+		;;
+	*)
+		json_init
+		json_add_string "error" "unknown"
+		json_dump
+		json_cleanup
+		;;
+esac

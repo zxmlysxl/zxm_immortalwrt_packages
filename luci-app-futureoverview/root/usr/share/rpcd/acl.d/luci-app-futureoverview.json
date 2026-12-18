@@ -22,6 +22,10 @@
 			"luci-rpc": {
 				"read": null,
 				"getHostHints": null
+			},
+			"luci.fovproc": {
+				"getArp": null,
+				"getConntrack": null
 			}
 		}
 	}

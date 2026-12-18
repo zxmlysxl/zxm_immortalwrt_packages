@@ -6,14 +6,20 @@
 'require fs';
 'require network';
 
-/* /proc 兜底读取: LuCI 的 fs.read(luci-rpc) 在此固件对 /proc 返回空,
-   改走 rpcd 自带的 file.read 通道(实测可读 /proc/net/arp 等)。
+/* /proc 服务端读取: LuCI fs.read 在此固件对 /proc 返回空,
+   照 bandix 的 rpcd shell 脚本模式, 服务端 luci.fovproc 直接 cat /proc。
    必须放在所有 require 之后, 否则 require 扫描器提前 break。 */
-var callFileRead = rpc.declare({ object: 'file', method: 'read', params: ['path'], expect: { data: '' } });
-function readProc(path){
-  return L.resolveDefault(callFileRead(path), {data:''})
-    .then(function(r){ return String((r&&r.data)||'').trim(); })
-    .catch(function(e){ console.warn('[FOV] readProc '+path+' failed: '+((e&&e.message)||e)); return ''; });
+var callFovArp = rpc.declare({ object: 'luci.fovproc', method: 'getArp', expect: { data: '' } });
+var callFovConntrack = rpc.declare({ object: 'luci.fovproc', method: 'getConntrack', expect: { data: '', count: '' } });
+function readProcArp(){
+  return L.resolveDefault(callFovArp(), {data:''})
+    .then(function(r){ return String((r&&r.data)||''); })
+    .catch(function(e){ console.warn('[FOV] fovproc getArp failed: '+((e&&e.message)||e)); return ''; });
+}
+function readProcConntrack(){
+  return L.resolveDefault(callFovConntrack(), {data:'',count:''})
+    .then(function(r){ return { data:String((r&&r.data)||''), count:String((r&&r.count)||'') }; })
+    .catch(function(e){ console.warn('[FOV] fovproc getConntrack failed: '+((e&&e.message)||e)); return {data:'',count:''}; });
 }
 
 var callBoard    = rpc.declare({ object: 'system', method: 'board' });
@@ -278,22 +284,15 @@ function parseConnIps(txt){
 }
 function fetchConnIps(){
   return readSys('/proc/sys/net/netfilter/nf_conntrack_count').then(function(cnt){
-    if(!cnt){ /* fs.read 读不到 /proc, 走 rpc-sys exec 兜底 */
-      return readProc('/proc/sys/net/netfilter/nf_conntrack_count').then(function(v){
-        return v ? String(v).trim() : '';
-      });
-    }
+    if(!cnt) return readProcConntrack().then(function(r){ return r.count; });
     return cnt;
   }).then(function(cnt){
     var n=parseInt(cnt,10);
     if(!isFinite(n)){ console.warn('[FOV] conntrack count unreadable: '+String(cnt)); return {}; }
     if(n>8000) return {};
-    return readProc('/proc/net/nf_conntrack').then(function(v){
-      if(!v) return L.resolveDefault(fs.read('/proc/net/nf_conntrack'), '');
-      return v;
-    }).then(function(v){
-      var c=parseConnIps(v);
-      if(Object.keys(c).length===0){ console.warn('[FOV] nf_conntrack parse empty, cnt='+n+' fileLen='+String(v||'').length); }
+    return readProcConntrack().then(function(r){
+      var c=parseConnIps(r.data);
+      if(Object.keys(c).length===0){ console.warn('[FOV] nf_conntrack parse empty, cnt='+n+' fileLen='+String(r.data||'').length); }
       return c;
     });
   });
@@ -348,7 +347,7 @@ function readLeaseFile(){
    hostHints 只是「曾连接过」的缓存，不能直接当在线列表。 */
 function readArp(){
   return readSys('/proc/net/arp').then(function(txt){
-    if(!txt) return readProc('/proc/net/arp');
+    if(!txt) return readProcArp();
     return txt;
   }).then(function(txt){
     var out={}, lines=String(txt||'').split('\n');
