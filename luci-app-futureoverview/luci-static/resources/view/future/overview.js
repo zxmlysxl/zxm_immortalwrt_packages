@@ -1,5 +1,15 @@
 'require view';
 'require rpc';
+/* /proc 兜底读取: fs.read 在此固件对 /proc 返回空,
+   走 rpc-sys exec 通道。rpc-sys 是 LuCI 自带 RPC, 无独立方法名,
+   实际执行用 exec 子命令 + stdin 传入 shell。 */
+var callExec = rpc.declare({ object: 'rpc-sys', method: 'exec', params: ['command'], expect: { stdout: '' } });
+function readProc(path){
+  var cmd='cat '+JSON.stringify(path)+' 2>/dev/null';
+  return L.resolveDefault(callExec(cmd), {stdout:''})
+    .then(function(r){ return String((r&&r.stdout)||'').trim(); })
+    .catch(function(e){ console.warn('[FOV] readProc '+path+' failed: '+((e&&e.message)||e)); return ''; });
+}
 'require uci';
 'require dom';
 'require ui';
@@ -268,10 +278,20 @@ function parseConnIps(txt){
 }
 function fetchConnIps(){
   return readSys('/proc/sys/net/netfilter/nf_conntrack_count').then(function(cnt){
+    if(!cnt){ /* fs.read 读不到 /proc, 走 rpc-sys exec 兜底 */
+      return readProc('/proc/sys/net/netfilter/nf_conntrack_count').then(function(v){
+        return v ? String(v).trim() : '';
+      });
+    }
+    return cnt;
+  }).then(function(cnt){
     var n=parseInt(cnt,10);
     if(!isFinite(n)){ console.warn('[FOV] conntrack count unreadable: '+String(cnt)); return {}; }
     if(n>8000) return {};
-    return L.resolveDefault(fs.read('/proc/net/nf_conntrack'), '').then(function(v){
+    return readProc('/proc/net/nf_conntrack').then(function(v){
+      if(!v) return L.resolveDefault(fs.read('/proc/net/nf_conntrack'), '');
+      return v;
+    }).then(function(v){
       var c=parseConnIps(v);
       if(Object.keys(c).length===0){ console.warn('[FOV] nf_conntrack parse empty, cnt='+n+' fileLen='+String(v||'').length); }
       return c;
@@ -328,6 +348,9 @@ function readLeaseFile(){
    hostHints 只是「曾连接过」的缓存，不能直接当在线列表。 */
 function readArp(){
   return readSys('/proc/net/arp').then(function(txt){
+    if(!txt) return readProc('/proc/net/arp');
+    return txt;
+  }).then(function(txt){
     var out={}, lines=String(txt||'').split('\n');
     for(var i=1;i<lines.length;i++){
       var f=lines[i].trim().split(/\s+/);
