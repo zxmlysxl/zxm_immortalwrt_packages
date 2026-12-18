@@ -971,7 +971,9 @@ function refreshLive(){
     /* 在线设备：ARP 应答 或 有活动连接 */
     D.staticMac=d[19]||{};
     D.ownIps=d[20]||{};
-    D.hosts=computeOnline(d[14]&&d[14].hosts, D.leases, d[15]||{}, d[16]||{}, d[17]||{}, D.staticMac);
+    var hh=d[14];
+    if(hh && hh.hosts) hh=hh.hosts;
+    D.hosts=computeOnline(hh, D.leases, d[15]||{}, d[16]||{}, d[17]||{}, D.staticMac);
     D.onlineCount=D.hosts.length;
     D.dhcpCfg=d[18]||null;
     D.leaseMacs=macSet(D.leases);
@@ -1049,11 +1051,13 @@ return view.extend({
     D.conntrack=parseInt(d[13])||0;
     D.staticMac=d[19]||{};
     D.ownIps=d[20]||{};
-    D.hosts=computeOnline(d[14]&&d[14].hosts, D.leases, d[15]||{}, d[16]||{}, d[17]||{}, D.staticMac);
+    var hh=d[14];
+    if(hh && hh.hosts) hh=hh.hosts;
+    D.hosts=computeOnline(hh, D.leases, d[15]||{}, d[16]||{}, d[17]||{}, D.staticMac);
     D.onlineCount=D.hosts.length;
     D.dhcpCfg=d[18]||null;
     D.leaseMacs=macSet(D.leases);
-    console.log('[FOV] render: hosts='+(d[14]?JSON.stringify(d[14]).length:'NULL')+' arp='+(d[15]?Object.keys(d[15]).length:'NULL')+' conn='+(d[16]?Object.keys(d[16]).length:'NULL')+' leaseInfo='+(d[17]?Object.keys(d[17]).length:'NULL')+' => onlineCount='+D.onlineCount);
+    console.log('[FOV] render: d14type='+(d[14]?(d[14].hosts?'wrapped':'flat'):'NULL')+' hh='+(hh?Object.keys(hh).length:'NULL')+' arp='+(d[15]?Object.keys(d[15]).length:'NULL')+' conn='+(d[16]?Object.keys(d[16]).length:'NULL')+' leaseInfo='+(d[17]?Object.keys(d[17]).length:'NULL')+' => onlineCount='+D.onlineCount);
 
     var ld=D.sysinfo.load;
     D.loadTxt=Array.isArray(ld)
