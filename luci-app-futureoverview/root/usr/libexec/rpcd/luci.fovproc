@@ -1,6 +1,7 @@
 #!/bin/sh
 # luci.fovproc: 服务端读 /proc 给概览页
-# rpcd 参数: list -> $1; 方法调用 -> $1="call" $2=方法名 $3起=JSON参数, stdin 也可能是 JSON
+# rpcd shell 脚本实参: 方法调用 -> $1="call" $2=方法名 $3=JSON参数 (stdin 也是 JSON);
+# 方法枚举 -> $1="list"。照 bandix 的 dispatch 结构。
 . /usr/share/libubox/jshn.sh
 
 method="$2"
@@ -31,7 +32,7 @@ case "$1" in
 				;;
 			*)
 				json_init
-				json_add_string "error" "unknown: $1/$method"
+				json_add_string "error" "unknown cmd=$1/$method"
 				json_dump
 				json_cleanup
 				;;
