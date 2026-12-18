@@ -18,8 +18,10 @@ case "$1" in
 	*)
 		case "$method" in
 			getArp)
+				ARP_DATA=$(cat /proc/net/arp 2>/dev/null)
+				echo "fovproc getArp: len=${#ARP_DATA}" >&2
 				json_init
-				json_add_string "data" "$(cat /proc/net/arp 2>/dev/null)"
+				json_add_string "data" "$ARP_DATA"
 				json_dump
 				json_cleanup
 				;;
@@ -27,6 +29,7 @@ case "$1" in
 				json_init
 				CNT=$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null)
 				json_add_string "count" "$CNT"
+				echo "fovproc getConntrack: count=$CNT" >&2
 				if [ -n "$CNT" ] && [ "$CNT" -gt 6000 ] 2>/dev/null; then
 					# 条目过多时不全量回传 /proc, 只给 count, 前端按"在线未知多"处理
 					json_add_string "data" ""
