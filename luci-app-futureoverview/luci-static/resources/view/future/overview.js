@@ -13,13 +13,11 @@ var callFovArp = rpc.declare({ object: 'luci.fovproc', method: 'getArp', expect:
 var callFovConntrack = rpc.declare({ object: 'luci.fovproc', method: 'getConntrack', expect: { data: '', count: '' } });
 function readProcArp(){
   return callFovArp().then(function(r){ return String((r&&r.data)||''); },
-    function(e){ console.warn('[FOV] fovproc getArp FAILED: '+JSON.stringify((e&&e.message)||e)); return ''; })
-    .catch(function(e){ return ''; });
+    function(e){ console.warn('[FOV] fovproc getArp FAILED: '+JSON.stringify((e&&e.message)||e)); return ''; });
 }
 function readProcConntrack(){
   return callFovConntrack().then(function(r){ return { data:String((r&&r.data)||''), count:String((r&&r.count)||'') }; },
-    function(e){ console.warn('[FOV] fovproc getConntrack FAILED: '+JSON.stringify((e&&e.message)||e)); return {data:'',count:''}; })
-    .catch(function(e){ return {data:'',count:''}; });
+    function(e){ console.warn('[FOV] fovproc getConntrack FAILED: '+JSON.stringify((e&&e.message)||e)); return {data:'',count:''}; });
 }
 
 var callBoard    = rpc.declare({ object: 'system', method: 'board' });
@@ -346,10 +344,7 @@ function readLeaseFile(){
    在线 = ARP 有应答  或  该 IP 在 conntrack 里有活动连接
    hostHints 只是「曾连接过」的缓存，不能直接当在线列表。 */
 function readArp(){
-  return readSys('/proc/net/arp').then(function(txt){
-    if(!txt) return readProcArp();
-    return txt;
-  }).then(function(txt){
+  return readProcArp().then(function(txt){
     var out={}, lines=String(txt||'').split('\n');
     for(var i=1;i<lines.length;i++){
       var f=lines[i].trim().split(/\s+/);
