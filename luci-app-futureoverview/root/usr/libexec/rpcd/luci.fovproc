@@ -1,10 +1,7 @@
 #!/bin/sh
-# luci.fovproc: 服务端读 /proc 给概览页
-# rpcd shell 脚本实参: 方法调用 -> $1="call" $2=方法名 $3=JSON参数 (stdin 也是 JSON);
-# 方法枚举 -> $1="list"。照 bandix 的 dispatch 结构。
+# luci.fovproc: 服务端读 /proc 给概览页 (照 bandix dispatch 模式)
 . /usr/share/libubox/jshn.sh
 
-method="$2"
 case "$1" in
 	list)
 		json_init
@@ -15,40 +12,37 @@ case "$1" in
 		json_dump
 		json_cleanup
 		;;
-	*)
-		case "$method" in
+	call)
+		case "$2" in
 			getArp)
-				ARP_DATA=$(cat /proc/net/arp 2>/dev/null)
-				echo "fovproc getArp: len=${#ARP_DATA}" >&2
 				json_init
-				json_add_string "data" "$ARP_DATA"
+				json_add_string "data" "$(cat /proc/net/arp 2>/dev/null)"
 				json_dump
 				json_cleanup
 				;;
 			getConntrack)
 				json_init
-				CNT=$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null)
-				json_add_string "count" "$CNT"
-				echo "fovproc getConntrack: count=$CNT" >&2
-				if [ -n "$CNT" ] && [ "$CNT" -gt 6000 ] 2>/dev/null; then
-					# 条目过多时不全量回传 /proc, 只给 count, 前端按"在线未知多"处理
-					json_add_string "data" ""
-				else
-					# 只回传 LAN 相关且非 TIME_WAIT 条目, 经临时文件中转, 上限 64KB,
-					# 避免全量 /proc 经 $(...) 走 jshn 触发 execve argv 限制
-					awk '!/TIME_WAIT/ && (/src=192\.168\./ || /dst=192\.168\./)' /proc/net/nf_conntrack 2>/dev/null | head -c 65536 > /tmp/.fov_conntrack.$$
-					json_add_string "data" "$(cat /tmp/.fov_conntrack.$$ 2>/dev/null)"
-					rm -f /tmp/.fov_conntrack.$$
-				fi
+				json_add_string "count" "$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null)"
+				# /proc 全量大时经 $(...) 走 jshn 会触发 execve argv 上限, 只回传
+				# 局域网相关且非 TIME_WAIT 的行 (在线判定只关心 LAN 源 IP), 上限 64KB
+				awk '!/TIME_WAIT/ && (/src=192\.168\./ || /dst=192\.168\./)' /proc/net/nf_conntrack 2>/dev/null | head -c 65536 > /tmp/.fov_conn.$$
+				json_add_string "data" "$(cat /tmp/.fov_conn.$$ 2>/dev/null)"
+				rm -f /tmp/.fov_conn.$$
 				json_dump
 				json_cleanup
 				;;
 			*)
 				json_init
-				json_add_string "error" "unknown cmd=$1/$method"
+				json_add_string "error" "unknown method=$2"
 				json_dump
 				json_cleanup
 				;;
 		esac
+		;;
+	*)
+		json_init
+		json_add_string "error" "unknown cmd=$1"
+		json_dump
+		json_cleanup
 		;;
 esac
