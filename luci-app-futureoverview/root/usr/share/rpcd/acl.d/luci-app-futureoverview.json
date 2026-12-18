@@ -3,6 +3,9 @@
 		"description": "Grant read access for system overview + /proc readers (arp/conntrack)",
 		"mainmenu": false,
 		"read": {
+			"file": {
+				"/usr/libexec/rpcd/luci.fovproc": [ "exec" ]
+			},
 			"ubus": {
 				"luci.fovproc": [
 					"getArp",
