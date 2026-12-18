@@ -200,7 +200,11 @@ function flatLeases(raw){
 var callSvcRestart = rpc.declare({ object:'service', method:'restart',
                                     params:[ 'name', 'instance' ], expect:{} });
 
-function readSys(p){ return L.resolveDefault(fs.read(p), '').then(function(v){ return (v||'').trim(); }); }
+function readSys(p){
+  var r;
+  try{ r=fs.read(p); }catch(e){ console.warn('[FOV] readSys '+p+' failed', e && e.message); r=L.resolvePromise(''); }
+  return L.resolveDefault(r, '').then(function(v){ return (v||'').trim(); });
+}
 function safe(fn, def){ try{ var v=fn(); return (v==null)?def:v; }catch(e){ return def; } }
 
 /* 网口：照搬官方 29_ports.js 取法
@@ -271,7 +275,9 @@ function fetchConnIps(){
     var n=parseInt(cnt,10);
     if(!isFinite(n) || n>8000) return {};
     return L.resolveDefault(fs.read('/proc/net/nf_conntrack'), '').then(function(v){
-      return parseConnIps(v);
+      var c=parseConnIps(v);
+      if(!c && Object.keys(c).length===0){ console.warn('[FOV] nf_conntrack parse empty, conntrack_count='+n); }
+      return c;
     });
   });
 }
@@ -968,7 +974,7 @@ function refreshLive(){
     /* 在线设备：ARP 应答 或 有活动连接 */
     D.staticMac=d[19]||{};
     D.ownIps=d[20]||{};
-    D.hosts=computeOnline(d[14]&&d[14].hosts, D.leases, d[15]||{}, d[16]||{}, d[17]||{}, D.staticMac);
+    D.hosts=computeOnline(d[14], D.leases, d[15]||{}, d[16]||{}, d[17]||{}, D.staticMac);
     D.onlineCount=D.hosts.length;
     D.dhcpCfg=d[18]||null;
     D.leaseMacs=macSet(D.leases);
@@ -1045,7 +1051,7 @@ return view.extend({
     D.conntrack=parseInt(d[13])||0;
     D.staticMac=d[19]||{};
     D.ownIps=d[20]||{};
-    D.hosts=computeOnline(d[14]&&d[14].hosts, D.leases, d[15]||{}, d[16]||{}, d[17]||{}, D.staticMac);
+    D.hosts=computeOnline(d[14], D.leases, d[15]||{}, d[16]||{}, d[17]||{}, D.staticMac);
     D.onlineCount=D.hosts.length;
     D.dhcpCfg=d[18]||null;
     D.leaseMacs=macSet(D.leases);
@@ -1088,7 +1094,7 @@ return view.extend({
     ]);
 
     window.setInterval(tick,1000);
-    window.setTimeout(function(){ tick(); renderUsers(); bindSetStatic(); },0);
+    window.setTimeout(function(){ tick(); renderUsers(); bindSetStatic(); bindUserToggle(); },0);
 
     watchTheme(root);
     bindUserToggle();
