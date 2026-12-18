@@ -10,7 +10,8 @@
 				"luci.fovproc": [
 					"getArp",
 					"getConntrack",
-					"probeWeb"
+					"probeWeb",
+					"probeWebs"
 				]
 			},
 			"uci": [ "system", "luci" ]

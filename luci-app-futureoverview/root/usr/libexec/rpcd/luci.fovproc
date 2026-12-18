@@ -11,6 +11,8 @@ case "$1" in
 	json_close_object
 	json_add_object "probeWeb"
 	json_close_object
+	json_add_object "probeWebs"
+	json_close_object
 	json_dump
 	json_cleanup
 	;;
@@ -48,8 +50,8 @@ case "$1" in
 		SCHEME=''
 		if echo "$IP" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; then
 			if command -v curl >/dev/null 2>&1; then
-				curl --head --silent --fail --connect-timeout 2 -m 4 "http://$IP" >/dev/null 2>&1 && SCHEME=http
-				[ -z "$SCHEME" ] && curl --head --silent --fail --connect-timeout 2 -m 4 "https://$IP" >/dev/null 2>&1 && SCHEME=https
+				curl -s --fail --connect-timeout 2 -m 4 -o /dev/null "http://$IP" 2>/dev/null && SCHEME=http
+				[ -z "$SCHEME" ] && curl -sk --fail --connect-timeout 2 -m 4 -o /dev/null "https://$IP" 2>/dev/null && SCHEME=https
 			fi
 		fi
 		json_init
@@ -57,6 +59,36 @@ case "$1" in
 		json_add_string "scheme" "$SCHEME"
 		json_dump
 		json_cleanup
+		;;
+	"probeWebs")
+# 批量探测: 入参 ips (逗号分隔). 并行 curl, 输出 "ip scheme\n" 到 data
+		input=""
+		if read -t 1 -r input; then :; fi
+		IPS=$(jsonfilter -s "$input" -e '@.ips' 2>/dev/null || true)
+		TMP=/tmp/.fov_web.$$
+		: > "$TMP"
+		OLDIFS="$IFS"
+		IFS=','
+		for ip in $IPS; do
+			[ -z "$ip" ] && continue
+			(
+				SCHEME=''
+				if echo "$ip" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; then
+					if command -v curl >/dev/null 2>&1; then
+						curl -s --fail --connect-timeout 2 -m 4 -o /dev/null "http://$ip" 2>/dev/null && SCHEME=http
+						[ -z "$SCHEME" ] && curl -sk --fail --connect-timeout 2 -m 4 -o /dev/null "https://$ip" 2>/dev/null && SCHEME=https
+					fi
+				fi
+				echo "$ip $SCHEME" >> "$TMP"
+			) &
+		done
+		IFS="$OLDIFS"
+		wait
+		json_init
+		json_add_string "data" "$(cat "$TMP" 2>/dev/null)"
+		json_dump
+		json_cleanup
+		rm -f "$TMP"
 		;;
 	*)
 		json_init

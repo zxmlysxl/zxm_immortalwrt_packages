@@ -14,7 +14,7 @@
    前端 _fovUnwrap 统一把 string 结果 JSON.parse 成对象再取 data/count。 */
 var callFovArp = rpc.declare({ object: 'luci.fovproc', method: 'getArp' });
 var callFovConntrack = rpc.declare({ object: 'luci.fovproc', method: 'getConntrack' });
-var callFovProbeWeb = rpc.declare({ object: 'luci.fovproc', method: 'probeWeb', params: [ 'ip' ] });
+var callFovProbeWebs = rpc.declare({ object: 'luci.fovproc', method: 'probeWebs', params: [ 'ips' ] });
 function _fovUnwrap(v){
   /* rpcd shell 脚本 json_dump 的输出在 ubus 层是 "JSON 字符串结果",
      LuCI ubus.call 不 parse, 所以可能是 string。统一解包成对象。
@@ -789,7 +789,8 @@ function buildHTML(){
 
 
 /* 探测设备 Web 管理页 (照 wechatpush-pro check_http_access):
-   逐台 curl --head http://ip 与 https://ip, 命中哪个存哪个。
+   一次 RPC 批量交服务端 (luci.fovproc.probeWebs) 并发 curl http/https,
+   避免逐台 RPC 被 LuCI 合并成一个大 batch 后超过 20s RPC 超时。
    只对在线设备、非路由器自身探测; 结果缓存 60s 不重复打。 */
 var _webProbe={ cache:{}, running:0 };
 function probeWeb(hosts){
@@ -806,22 +807,25 @@ function probeWeb(hosts){
   if(!targets.length) return;
   if(_webProbe.running && Date.now()-_webProbe.running < 20000) return;
   _webProbe.running=Date.now();
-  var remaining=targets.length;
-  targets.forEach(function(ip){
-    var done=function(){
-      if(--remaining===0) _webProbe.running=0;
-    };
-    callFovProbeWeb(ip).then(function(r){
-      var o=_fovUnwrap(r);
-      var scheme=String(o.scheme||'');
+  callFovProbeWebs(targets.join(',')).then(function(r){
+    var o=_fovUnwrap(r);
+    var d=String(o.data||'');
+    var lines=d.split('\n'), any=false;
+    for(var i=0;i<lines.length;i++){
+      var ln=lines[i].replace(/^\s+|\s+$/g,'');
+      if(!ln) continue;
+      var sp=ln.indexOf(' ');
+      var ip=(sp<0)?ln:ln.slice(0,sp);
+      var scheme=(sp<0)?'':ln.slice(sp+1);
       _webProbe.cache[ip]={ scheme:scheme, ts:Date.now() };
-      if(scheme){
-        var el=document.getElementById('fov-users');
-        if(el) _markWebLinks(el);
-      }
-      done();
-    },function(){ done(); });
-  });
+      if(scheme) any=true;
+    }
+    if(any){
+      var el=document.getElementById('fov-users');
+      if(el) _markWebLinks(el);
+    }
+    _webProbe.running=0;
+  },function(){ _webProbe.running=0; });
 }
 function _markWebLinks(root){
   var cells=root.querySelectorAll('td[data-webip]');
