@@ -877,9 +877,9 @@ function renderUsers(){
             ' data-dev="'+esc(h.dev||'')+'"'+
             ' title="写入 /etc/config/dhcp 静态租约并重启 dnsmasq">设为静态</button>';
     } else if(isSelf){
-      cell='<span class="fov dimtxt" title="这是路由器自身的接口">路由器自身</span>';
+      cell='<span class="fov dimtxt" title="这是路由器自身的接口">本机</span>';
     } else if(isStatic){
-      cell='<span class="fov dimtxt">已静态</span>';
+      cell='<span class="fov dimtxt">已为静态</span>';
     } else {
       cell='<span class="fov dimtxt">-</span>';
     }
@@ -1005,7 +1005,7 @@ function watchTheme(el){
 
 /* CSS 链接：优先 L.resource，失败回退到绝对路径；
    追加版本号避免升级后浏览器仍用旧缓存。 */
-var CSS_VER='20261021i';
+var CSS_VER='20261218a';
 function cssHref(){
   var base='';
   try{ if(L && typeof L.resource==='function') base=L.resource('future/overview.css'); }catch(e){}

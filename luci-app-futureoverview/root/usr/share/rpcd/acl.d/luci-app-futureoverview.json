@@ -4,7 +4,9 @@
 		"mainmenu": false,
 		"read": {
 			"file": {
-				"/usr/libexec/rpcd/luci.fovproc": [ "exec" ]
+				"/usr/libexec/rpcd/luci.fovproc": [ "exec" ],
+				"/etc/config/network": [ "read" ],
+				"/etc/config/dhcp": [ "read" ]
 			},
 			"ubus": {
 				"luci.fovproc": [
