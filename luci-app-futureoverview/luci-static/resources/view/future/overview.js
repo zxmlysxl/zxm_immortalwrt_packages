@@ -598,10 +598,10 @@ function computeOnline(hosts, leases, arp, conn, leaseInfo, staticMacs){
       if(li.last_activity) d.last_online=li.last_activity;
     }
     /* ARP 无应答且无活动连接 -> 视为离线。
-       但 arp/conn 两个源都读空时（/proc 读取失败），跳过过滤，保留全部已知设备。 */
+       两个源"都"读空时（脚本/权限故障）才跳过过滤, 保留全部已知设备 (宁多勿零, 真故障兜底)。 */
     if(!arpEmpty && !connEmpty && !arp[k] && !(d.ip && conn[d.ip])) continue;
-    /* 没有租约估算值、但 conntrack 在线或已配静态租约 => 视为此刻在线 */
-    if(!d.last_online && (conn[d.ip] || (staticMacs && staticMacs[d.mac]) || (arpEmpty&&connEmpty)))
+    /* 没有租约估算值、但 conntrack 在线或已配静态租约 => 估算"此刻在线" */
+    if(!d.last_online && (conn[d.ip] || (staticMacs && staticMacs[d.mac])))
       d.last_online=Date.now()-5*60*1000;
     out.push(d);
   }
