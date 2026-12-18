@@ -7,6 +7,7 @@
 				"*": null
 			},
 			"file": {
+				"read": null,
 				"get-info": null
 			},
 			"luci": {
@@ -21,9 +22,6 @@
 			"luci-rpc": {
 				"read": null,
 				"getHostHints": null
-			},
-			"rpc-sys": {
-				"exec": null
 			}
 		}
 	}

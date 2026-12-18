@@ -6,14 +6,13 @@
 'require fs';
 'require network';
 
-/* /proc 兜底读取: fs.read 在此固件对 /proc 返回空,
-   走 rpc-sys exec 通道。必须放在所有 require 之后,
-   否则 require 扫描器提前 break, fs/network 等模块不会注册。 */
-var callExec = rpc.declare({ object: 'rpc-sys', method: 'exec', params: ['command'], expect: { stdout: '' } });
+/* /proc 兜底读取: LuCI 的 fs.read(luci-rpc) 在此固件对 /proc 返回空,
+   改走 rpcd 自带的 file.read 通道(实测可读 /proc/net/arp 等)。
+   必须放在所有 require 之后, 否则 require 扫描器提前 break。 */
+var callFileRead = rpc.declare({ object: 'file', method: 'read', params: ['path'], expect: { data: '' } });
 function readProc(path){
-  var cmd='cat '+JSON.stringify(path)+' 2>/dev/null';
-  return L.resolveDefault(callExec(cmd), {stdout:''})
-    .then(function(r){ return String((r&&r.stdout)||'').trim(); })
+  return L.resolveDefault(callFileRead(path), {data:''})
+    .then(function(r){ return String((r&&r.data)||'').trim(); })
     .catch(function(e){ console.warn('[FOV] readProc '+path+' failed: '+((e&&e.message)||e)); return ''; });
 }
 
