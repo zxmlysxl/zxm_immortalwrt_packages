@@ -1,8 +1,14 @@
 'require view';
 'require rpc';
+'require uci';
+'require dom';
+'require ui';
+'require fs';
+'require network';
+
 /* /proc 兜底读取: fs.read 在此固件对 /proc 返回空,
-   走 rpc-sys exec 通道。rpc-sys 是 LuCI 自带 RPC, 无独立方法名,
-   实际执行用 exec 子命令 + stdin 传入 shell。 */
+   走 rpc-sys exec 通道。必须放在所有 require 之后,
+   否则 require 扫描器提前 break, fs/network 等模块不会注册。 */
 var callExec = rpc.declare({ object: 'rpc-sys', method: 'exec', params: ['command'], expect: { stdout: '' } });
 function readProc(path){
   var cmd='cat '+JSON.stringify(path)+' 2>/dev/null';
@@ -10,11 +16,6 @@ function readProc(path){
     .then(function(r){ return String((r&&r.stdout)||'').trim(); })
     .catch(function(e){ console.warn('[FOV] readProc '+path+' failed: '+((e&&e.message)||e)); return ''; });
 }
-'require uci';
-'require dom';
-'require ui';
-'require fs';
-'require network';
 
 var callBoard    = rpc.declare({ object: 'system', method: 'board' });
 var callSysInfo  = rpc.declare({ object: 'system', method: 'info' });
