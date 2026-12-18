@@ -32,20 +32,18 @@ function readProcArp(){
   return callFovArp().then(function(r){
     var o=_fovUnwrap(r);
     var d=String(o.data||'');
-    console.log('[FOV] fovproc getArp resolved, type='+(typeof r)+' data.len='+d.length+' raw='+(typeof r==='string'?r.substring(0,120):JSON.stringify(r).substring(0,120)));
     return d;
   },
-    function(e){ console.warn('[FOV] fovproc getArp FAILED: '+JSON.stringify((e&&e.message)||e)); return ''; });
+    function(){ return ''; });
 }
 function readProcConntrack(){
   return callFovConntrack().then(function(r){
     var o=_fovUnwrap(r);
     var d=String(o.data||'');
     var c=String(o.count||'');
-    console.log('[FOV] fovproc getConntrack resolved, type='+(typeof r)+' count='+c+' data.len='+d.length+' raw='+(typeof r==='string'?r.substring(0,120):JSON.stringify(r).substring(0,120)));
     return { data:d, count:c };
   },
-    function(e){ console.warn('[FOV] fovproc getConntrack FAILED: '+JSON.stringify((e&&e.message)||e)); return {data:'',count:''}; });
+    function(){ return {data:'',count:''}; });
 }
 
 var callBoard    = rpc.declare({ object: 'system', method: 'board' });
@@ -314,11 +312,10 @@ function fetchConnIps(){
     return cnt;
   }).then(function(cnt){
     var n=parseInt(cnt,10);
-    if(!isFinite(n)){ console.warn('[FOV] conntrack count unreadable: '+String(cnt)); return {}; }
+    if(!isFinite(n)) return {};
     if(n>8000) return {};
     return readProcConntrack().then(function(r){
       var c=parseConnIps(r.data);
-      if(Object.keys(c).length===0){ console.warn('[FOV] nf_conntrack parse empty, cnt='+n+' fileLen='+String(r.data||'').length); }
       return c;
     });
   });
@@ -382,7 +379,6 @@ function readArp(){
       if(!mac || mac==='00:00:00:00:00:00') continue;
       out[mac]={ ip:f[0], dev:f[5] };
     }
-    if(!Object.keys(out).length) console.warn('[FOV] readArp EMPTY, txt.len='+txt.length);
     return out;
   });
 }
@@ -980,7 +976,6 @@ function bindUserToggle(){
 
 /* 整块重绘，保留在线用户折叠状态 */
 function repaint(){
-  console.log('[FOV] repaint');
   var host=document.getElementById('fov-body');
   if(!host) return;
   var old=document.getElementById('fov-users');
@@ -1003,7 +998,6 @@ function repaint(){
 
 /* 复用 load()：下标与首次渲染完全一致（0..14），避免再次错位 */
 function refreshLive(){
-  console.log('[FOV] poll tick', new Date().toLocaleTimeString());
   return fetchAll().then(function(res){
     var d=res.d;
     D.board=d[0]||{}; D.sysinfo=d[1]||{}; D.cpuusage=d[2]||{}; D.tempinfo=d[3]||{};
@@ -1027,7 +1021,6 @@ function refreshLive(){
     D.onlineCount=D.hosts.length;
     D.dhcpCfg=d[18]||null;
     D.leaseMacs=macSet(D.leases);
-    console.log('[FOV] refreshLive: hosts='+(d[14]?JSON.stringify(d[14]).length:'NULL')+' arp='+(d[15]?Object.keys(d[15]).length:'NULL')+' conn='+(d[16]?Object.keys(d[16]).length:'NULL')+' => onlineCount='+D.onlineCount);
 
     var ld=D.sysinfo.load;
     D.loadTxt=Array.isArray(ld)
@@ -1107,7 +1100,6 @@ return view.extend({
     D.onlineCount=D.hosts.length;
     D.dhcpCfg=d[18]||null;
     D.leaseMacs=macSet(D.leases);
-    console.log('[FOV] render: d14type='+(d[14]?(d[14].hosts?'wrapped':'flat'):'NULL')+' hh='+(hh?Object.keys(hh).length:'NULL')+' arp='+(d[15]?Object.keys(d[15]).length:'NULL')+' conn='+(d[16]?Object.keys(d[16]).length:'NULL')+' leaseInfo='+(d[17]?Object.keys(d[17]).length:'NULL')+' => onlineCount='+D.onlineCount);
 
     var ld=D.sysinfo.load;
     D.loadTxt=Array.isArray(ld)
@@ -1166,7 +1158,6 @@ return view.extend({
         if(POLL_SEC===0) return;
         var ms=POLL_SEC*1000;
         window.__fovPollTimer=setInterval(function(){
-          console.log('[FOV] timer fired, refreshLive @'+new Date().toLocaleTimeString());
           refreshLive();
         }, ms);
       }
@@ -1199,7 +1190,6 @@ return view.extend({
           refreshLive();
         });
         startPoll(cur);
-        console.log('[FOV] poll sel bound, interval='+(cur==='0'?'off':cur+'s'));
       }
       /* render() 在 LuCI attach 之前执行，#fov-poll 此时不在 document。
          三重兜底：requestAnimationFrame + 200ms + 1s，确保挂载成功后绑上。 */
