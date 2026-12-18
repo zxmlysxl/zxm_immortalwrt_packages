@@ -1,59 +1,55 @@
 #!/bin/sh
-# luci.fovproc: 服务端读 /proc 给概览页 (照 bandix dispatch)
+# luci.fovproc: 服务端读 /proc 给概览页 (照 kucatget dispatch: "list"/"call" + read -r input)
 . /usr/share/libubox/jshn.sh
 
 case "$1" in
-	list)
+"list")
+	json_init
+	json_add_object "getArp"
+	json_close_object
+	json_add_object "getConntrack"
+	json_close_object
+	json_dump
+	json_cleanup
+	;;
+"call")
+	case "$2" in
+	"getArp")
+		input=""
+		if read -t 1 -r input; then :; fi
+		ARP=$(cat /proc/net/arp 2>/dev/null)
+		echo "fovproc getArp len=${#ARP}" >&2
 		json_init
-		json_add_object "getArp"
-		json_close_object
-		json_add_object "getConntrack"
-		json_close_object
+		json_add_string "data" "$ARP"
 		json_dump
 		json_cleanup
 		;;
-	call)
-		case "$2" in
-			getArp)
-				ARP=$(cat /proc/net/arp 2>/dev/null)
-				echo "fovproc getArp called, len=${#ARP}" >&2
-				json_init
-				json_add_string "data" "$ARP"
-				json_dump
-				json_cleanup
-				;;
-			getConntrack)
-				CNT=$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null)
-				awk '!/TIME_WAIT/ && (/src=192\.168\./ || /dst=192\.168\./)' /proc/net/nf_conntrack 2>/dev/null | head -c 65536 > /tmp/.fov_conn.$$
-				DATA=$(cat /tmp/.fov_conn.$$ 2>/dev/null)
-				rm -f /tmp/.fov_conn.$$
-				echo "fovproc getConntrack called, count=$CNT dataLen=${#DATA}" >&2
-				json_init
-				json_add_string "count" "$CNT"
-				json_add_string "data" "$DATA"
-				json_dump
-				json_cleanup
-				;;
-			*)
-				json_init
-				json_add_string "error" "unknown method=$2"
-				json_dump
-				json_cleanup
-				;;
-		esac
+	"getConntrack")
+		input=""
+		if read -t 1 -r input; then :; fi
+		CNT=$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null)
+		awk '!/TIME_WAIT/ && (/src=192\.168\./ || /dst=192\.168\./)' /proc/net/nf_conntrack 2>/dev/null | head -c 65536 > /tmp/.fov_conn.$$
+		DATA=$(cat /tmp/.fov_conn.$$ 2>/dev/null)
+		rm -f /tmp/.fov_conn.$$
+		echo "fovproc getConntrack count=$CNT dataLen=${#DATA}" >&2
+		json_init
+		json_add_string "count" "$CNT"
+		json_add_string "data" "$DATA"
+		json_dump
+		json_cleanup
 		;;
 	*)
-		# 兼容 $1 直接是方法名的情况
-		case "$1" in
-			getArp|getConntrack)
-				$0 call "$1"
-				;;
-			*)
-				json_init
-				json_add_string "error" "unknown cmd=$1"
-				json_dump
-				json_cleanup
-				;;
-		esac
+		json_init
+		json_add_string "error" "unknown method=$2"
+		json_dump
+		json_cleanup
 		;;
+	esac
+	;;
+*)
+	json_init
+	json_add_string "error" "unknown cmd=$1"
+	json_dump
+	json_cleanup
+	;;
 esac
