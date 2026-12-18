@@ -13,19 +13,23 @@ var callFovArp = rpc.declare({ object: 'luci.fovproc', method: 'getArp', expect:
 var callFovConntrack = rpc.declare({ object: 'luci.fovproc', method: 'getConntrack', expect: { data: '', count: '' } });
 function _fovUnwrap(v){
   /* rpcd shell 脚本 json_dump 的输出在 ubus 层是 "JSON 字符串结果",
-     LuCI ubus.call 不 parse, 所以可能是 string。统一解包成对象。 */
-  if(typeof v==='string'){
-    var t=v.trim(); if(!t) return {};
-    try{ var o=JSON.parse(t); return (o&&typeof o==='object')?o:{}; }
-    catch(e){ return {}; }
+     LuCI ubus.call 不 parse, 所以可能是 string。统一解包成对象。
+     字符串可能带外层引号/转义 (json_dump 的 data 是 string, 再被包一层), 需多层解包。 */
+  var o=v;
+  for(var i=0;i<3;i++){
+    if(typeof o!=='string') break;
+    var t=o.trim();
+    if(!t) return {};
+    if(t[0]!=='{' && t[0]!=='"'){ break; }
+    try{ o=JSON.parse(t); }catch(e){ break; }
   }
-  return (v&&typeof v==='object')?v:{};
+  return (o&&typeof o==='object')?o:{};
 }
 function readProcArp(){
   return callFovArp().then(function(r){
     var o=_fovUnwrap(r);
     var d=String(o.data||'');
-    console.log('[FOV] fovproc getArp resolved, type='+(typeof r)+' data.len='+d.length);
+    console.log('[FOV] fovproc getArp resolved, type='+(typeof r)+' data.len='+d.length+' raw='+(typeof r==='string'?r.substring(0,120):JSON.stringify(r).substring(0,120)));
     return d;
   },
     function(e){ console.warn('[FOV] fovproc getArp FAILED: '+JSON.stringify((e&&e.message)||e)); return ''; });
@@ -35,7 +39,7 @@ function readProcConntrack(){
     var o=_fovUnwrap(r);
     var d=String(o.data||'');
     var c=String(o.count||'');
-    console.log('[FOV] fovproc getConntrack resolved, type='+(typeof r)+' count='+c+' data.len='+d.length);
+    console.log('[FOV] fovproc getConntrack resolved, type='+(typeof r)+' count='+c+' data.len='+d.length+' raw='+(typeof r==='string'?r.substring(0,120):JSON.stringify(r).substring(0,120)));
     return { data:d, count:c };
   },
     function(e){ console.warn('[FOV] fovproc getConntrack FAILED: '+JSON.stringify((e&&e.message)||e)); return {data:'',count:''}; });
