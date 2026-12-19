@@ -15,6 +15,7 @@
 var callFovArp = rpc.declare({ object: 'luci.fovproc', method: 'getArp' });
 var callFovConntrack = rpc.declare({ object: 'luci.fovproc', method: 'getConntrack' });
 var callFovProbeWebs = rpc.declare({ object: 'luci.fovproc', method: 'probeWebs', params: [ 'ips' ] });
+var callFovConnAge   = rpc.declare({ object: 'luci.fovproc', method: 'connAge' });
 function _fovUnwrap(v){
   /* rpcd shell 脚本 json_dump 的输出在 ubus 层是 "JSON 字符串结果",
      LuCI ubus.call 不 parse, 所以可能是 string。统一解包成对象。
@@ -37,6 +38,37 @@ function readProcArp(){
   },
     function(){ return ''; });
 }
+/* 照 wechatpush-pro"在线时间"列: 每 IP 最早连接建立时刻 => 距今时长.
+   批量取一次, 渲染时算出"Xd Xh / Xh Xm / Xm Xs / Xs". */
+var _connAge={ map:{}, ts:0 };
+function fetchConnAge(){
+  return callFovConnAge().then(function(r){
+    var o=_fovUnwrap(r);
+    var m={};
+    var lines=String(o.data||'').split('\n');
+    for(var i=0;i<lines.length;i++){
+      var ln=lines[i].replace(/^\s+|\s+$/g,'');
+      if(!ln) continue;
+      var sp=ln.indexOf(' ');
+      if(sp<0) continue;
+      m[ln.slice(0,sp)]=parseInt(ln.slice(sp+1),10)||0;
+    }
+    _connAge.map=m;
+    _connAge.ts=Date.now();
+  },function(){});
+}
+function fmtOnlineFor(sec){
+  if(sec===undefined || sec===null || sec==='') return '-';
+  sec=parseInt(sec,10);
+  if(isNaN(sec)) return '-';
+  var s=Math.max(0, sec), d=Math.floor(s/86400), h=Math.floor(s%86400/3600),
+      m=Math.floor(s%3600/60), ss=s%60;
+  if(d>0) return d+'d '+h+'h';
+  if(h>0) return h+'h '+m+'m';
+  if(m>0) return m+'m '+ss+'s';
+  return ss+'s';
+}
+
 function readProcConntrack(){
   return callFovConntrack().then(function(r){
     var o=_fovUnwrap(r);
@@ -863,7 +895,7 @@ function renderUsers(){
     return;
   }
   var t='<table><tr><th>设备名</th><th>MAC</th><th>IP</th><th>接口</th>'+
-        '<th>最后上线</th><th>静态分配</th></tr>';
+        '<th>最后上线</th><th>在线时间</th><th>静态分配</th></tr>';
   for(var i=0;i<hs.length;i++){
     var h=hs[i];
     var last=h.last_online ? new Date(h.last_online).toLocaleString() : '-';
@@ -885,7 +917,7 @@ function renderUsers(){
     }
     t+='<tr><td>'+esc(h.name||'(未知)')+'</td><td>'+esc(h.mac)+'</td>'+
        '<td class="hl" data-webip="'+esc(h.ip||'')+'">'+(h.ip?esc(h.ip):'-')+'</td><td>'+esc(h.dev||'-')+
-       '</td><td>'+esc(last)+'</td><td>'+cell+'</td></tr>';
+       '</td><td>'+esc(last)+'</td><td class="fov dimtxt">'+fmtOnlineFor(Object.prototype.hasOwnProperty.call(_connAge.map,h.ip)?_connAge.map[h.ip]:null)+'</td><td>'+cell+'</td></tr>';
   }
   el.innerHTML=t+'</table>';
   _markWebLinks(el);
@@ -1059,6 +1091,7 @@ function repaint(){
   var ct=document.getElementById('fov-ct');   if(ct) ct.textContent=D.conntrack||0;
   var hint=document.getElementById('fov-pollhint'); if(hint) hint.textContent=pollHint();
   bindSetStatic();
+  fetchConnAge().then(function(){ renderUsers(); });
   renderUsers();
 }
 

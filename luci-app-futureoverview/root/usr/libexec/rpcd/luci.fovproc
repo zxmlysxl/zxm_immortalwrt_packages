@@ -13,6 +13,8 @@ case "$1" in
 	json_close_object
 	json_add_object "probeWebs"
 	json_close_object
+	json_add_object "connAge"
+	json_close_object
 	json_dump
 	json_cleanup
 	;;
@@ -89,6 +91,73 @@ case "$1" in
 		json_dump
 		json_cleanup
 		rm -f "$TMP"
+		;;
+	"connAge")
+		# 设备"在线时间" = 从本次上线到现在的时长 (照 wechatpush-pro uptime 语义:
+		# 它在 devices.json 里给每台设备记一个上线时刻 time_up, 前端算 now-time_up).
+		# conntrack 的 elapsed 只是单条连接存活秒数, 连接重建就归零, 不能直接用;
+		# 所以这里在服务端持久化"会话起点": /tmp/.fov_sessions 里记 "ip 上线时刻",
+		# 设备在线则保留起点, 掉线(ARP/conntrack 都看不到)则删除, 再次出现即重新计时。
+		input=""
+		if read -t 1 -r input; then :; fi
+		NOW=$(date +%s)
+		STATE=/tmp/.fov_sessions
+		[ -f "$STATE" ] || : > "$STATE"
+		# 当前在线的 LAN IP:
+		#   - conntrack 里 src=192.168.* 的非 TIME_WAIT 连接(本机主动发出的流量, src 一定是内网设备)
+		#   - ARP 表里 flags!=0x0 的完整条目(空闲但仍在线的设备只有它)
+		awk '$1=="ipv4" && $5!~/^TIME_WAIT$/ {
+				match($0, /src=[0-9.]+/); if (RSTART) { s=substr($0, RSTART+4, RLENGTH-4);
+					if (s ~ /^192\.168\./) print s }
+			}' /proc/net/nf_conntrack 2>/dev/null | sort -u > /tmp/.fov_live.$$
+		# ARP flags: 0x0=未解析残留, 0x2=完整, 0x4=永久
+		awk '$3!="0x0" && $1 ~ /^192\.168\./ { print $1 }' /proc/net/arp 2>/dev/null | sort -u >> /tmp/.fov_live.$$raw
+		sort -u /tmp/.fov_live.$$raw 2>/dev/null > /tmp/.fov_live.$$uniq
+		mv /tmp/.fov_live.$$uniq /tmp/.fov_live.$$ 2>/dev/null
+		rm -f /tmp/.fov_live.$$raw
+		# 合并旧状态: 状态行 "ip 上线时刻 最后可见时刻"
+		#   在线且无记录 -> 上线时刻=now
+		#   离线但 5 分钟内可见过 -> 保留记录(防止 ARP 短暂过期导致计时清零), 但不计入输出
+		#   离线超过 5 分钟 -> 丢弃, 下次上线重新计时
+		: > /tmp/.fov_new.$$
+		while read -r ip; do
+			[ -z "$ip" ] && continue
+			old=$(grep "^$ip " "$STATE" 2>/dev/null | head -1)
+			if [ -z "$old" ]; then
+				printf '%s %s %s\n' "$ip" "$NOW" "$NOW" >> /tmp/.fov_new.$$
+			else
+				start=$(echo "$old" | awk '{print $2+0}')
+				seen=$(echo "$old" | awk '{print $3+0}')
+				[ "$start" -gt 0 ] 2>/dev/null || start=$NOW
+				printf '%s %s %s\n' "$ip" "$start" "$NOW" >> /tmp/.fov_new.$$
+			fi
+		done < /tmp/.fov_live.$$
+		# 保留已下线但 5 分钟内可见过的记录, 防止计时被 ARP 过期清零
+		while read -r ip start seen; do
+			[ -z "$ip" ] && continue
+			grep -q "^$ip " /tmp/.fov_new.$$ 2>/dev/null && continue
+			[ "$seen" -gt 0 ] 2>/dev/null || continue
+			[ $((NOW - seen)) -le 300 ] || continue
+			printf '%s %s %s\n' "$ip" "$start" "$seen" >> /tmp/.fov_new.$$
+		done < "$STATE"
+		mv /tmp/.fov_new.$$ "$STATE" 2>/dev/null
+		# 输出 ip + 已在线秒数(只输出当前在线的)
+		: > /tmp/.fov_age.$$
+		while read -r ip; do
+			[ -z "$ip" ] && continue
+			row=$(grep "^$ip " "$STATE" 2>/dev/null | head -1)
+			[ -z "$row" ] && continue
+			start=$(echo "$row" | awk '{print $2+0}')
+			[ "$start" -gt 0 ] 2>/dev/null || continue
+			printf '%s %d\n' "$ip" $((NOW - start)) >> /tmp/.fov_age.$$
+		done < /tmp/.fov_live.$$
+		rm -f /tmp/.fov_live.$$
+		DATA=$(cat /tmp/.fov_age.$$ 2>/dev/null)
+		rm -f /tmp/.fov_age.$$
+		json_init
+		json_add_string "data" "$DATA"
+		json_dump
+		json_cleanup
 		;;
 	*)
 		json_init

@@ -13,7 +13,8 @@
 					"getArp",
 					"getConntrack",
 					"probeWeb",
-					"probeWebs"
+					"probeWebs",
+					"connAge"
 				]
 			},
 			"uci": [ "system", "luci" ]
