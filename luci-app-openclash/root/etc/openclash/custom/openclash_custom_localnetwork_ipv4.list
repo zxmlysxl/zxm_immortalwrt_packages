@@ -9,5 +9,3 @@
 192.168.0.0/16   # private
 224.0.0.0/4      # multicast
 240.0.0.0/4      # reserved
-# 自托管 frps 隧道服务端 (frpc 需直连不走代理, 否则 openclash 劫持后 frpc 断连)
-43.156.5.51/32  # frps server, frpc router-ssh
