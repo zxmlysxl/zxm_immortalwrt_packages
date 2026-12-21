@@ -29,5 +29,9 @@
 
 ## 上游变更检测
 
-被同步的插件目录 26 个; 本轮改动 0 / 新增 0 / 删除 0 个文件。
+被同步的插件目录 26 个; 本轮改动 2 / 新增 0 / 删除 0 个文件。
+
+### 改动 (2)
+- istore/luci/luci-app-store/Makefile
+- istore/luci/luci-app-store/src/key-build.pub
 
