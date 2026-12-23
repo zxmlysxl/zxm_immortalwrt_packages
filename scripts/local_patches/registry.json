@@ -30,14 +30,7 @@
         "Makefile"
       ],
       "reason": "上游 luci-base 26.322 -> 26.349 把 hosts 从普通对象换成 Hosts 实例(network.js 里 getMACHints/getIPHints 成了实例方法), 新版 tools/firewall.js 直接调 hosts.getMACHints(); 插件却把 luci-rpc getHostHints 的普通对象喂给它 -> 页面报 hosts.getMACHints is not a function。垫片给 hosts 补一层非枚举的兼容方法, 新旧 luci 都能用。",
-      "detector": {
-        "file": "htdocs/luci-static/resources/view/wechatpush-pro/config.js",
-        "fixed_if_contains": [
-          "getMACHints",
-          "getIPHints"
-        ],
-        "note": "上游已自行适配 Hosts 实例 API"
-      }
+      "note": "detector 移除: getMACHints/getIPHints 被 shim 自身包含, registry 字符串判断永远误判为 fixed; 改由 wechatpush_hosts_shim.py 的 detect_upstream_fixed 判断(含 shim 位置校验). 2026-12-23: PKG_RELEASE 抬到 3, 修复 shim 被旧版脚本反复插回 use strict 同行导致的 \"ReferenceError: rpc is not defined\"."
     },
     {
       "id": "lucky-base-permission",

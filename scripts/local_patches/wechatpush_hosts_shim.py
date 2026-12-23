@@ -27,7 +27,7 @@ import re
 MARKER = "wechatpush-hosts-shim"
 
 # 打过补丁后包版本至少要是这个值(上游没升过就抬到它; 上游自己升得更高就跟随上游)
-PKG_RELEASE_MIN = 2
+PKG_RELEASE_MIN = 3
 
 # 相对于各自 dest 目录的路径(pro 包和普通包各一个, 谁存在就处理谁)
 JS_RELPATHS = [
@@ -71,6 +71,49 @@ def _write(path, text):
         fh.write(text)
 
 
+def _relocate_shim(text):
+    """把已存在的 shim(可能在 'use strict'; 同行等错误位置)重插到 require 段之后. 幂等."""
+    lines = text.split('\n')
+    # 移除含 MARKER 的行或片段
+    clean = []
+    for l in lines:
+        if MARKER in l:
+            pre, post = l.split('/* ' + MARKER + ' */', 1)
+            tail = post.split('});return raw;}', 1)
+            # shim 是一整段 function __wcpHostHints...};return raw;}
+            # 直接从该行剔除 (pre 通常是 "'use strict';", 保留)
+            if pre.strip():
+                clean.append(pre.rstrip())
+        else:
+            clean.append(l)
+    # 压缩可能产生的连续空行
+    out = []
+    prev_blank = False
+    for l in clean:
+        if l.strip() == '':
+            if prev_blank:
+                continue
+            prev_blank = True
+        else:
+            prev_blank = False
+        out.append(l)
+    text = '\n'.join(out)
+    # 重新插入 shim 到 require 段之后
+    lines = text.split('\n')
+    req_end = None
+    for i, l in enumerate(lines):
+        if l.startswith("'require ") or l.startswith("'tools."):
+            req_end = i
+    if req_end is not None:
+        lines.insert(req_end + 1, SHIM)
+    elif "'use strict';" in text:
+        i = text.split('\n').index("'use strict';")
+        lines.insert(i + 1, SHIM)
+    else:
+        lines.insert(0, SHIM)
+    return '\n'.join(lines)
+
+
 def detect_upstream_fixed(dest_dir):
     """上游是否已经自己适配了 Hosts 实例 API。"""
     for rel in JS_RELPATHS:
@@ -79,7 +122,17 @@ def detect_upstream_fixed(dest_dir):
             continue
         text = _read(path)
         if MARKER in text:
-            return True          # 我们自己打过, 视为无需再判断
+            # 我们自己打过. 但要确认 shim 位置正确(在 require 段之后):
+            # 旧逻辑可能把它插到 'use strict'; 同行, 导致 require 扫描器提前 break.
+            lines = text.split('\n')
+            shim_i = next((i for i, l in enumerate(lines) if MARKER in l), None)
+            req_i = next((i for i, l in enumerate(lines)
+                          if l.startswith("'require ") or l.startswith("'tools.")), None)
+            last_req_i = max((i for i, l in enumerate(lines)
+                              if l.startswith("'require ") or l.startswith("'tools.")), default=None)
+            if shim_i is not None and last_req_i is not None and shim_i <= last_req_i:
+                return False     # shim 位置不对(在 require 段之前或同行), 需要重打
+            return True
         if "getMACHints" in text or "getIPHints" in text:
             return True          # 上游已自行适配
     return False
@@ -94,8 +147,23 @@ def apply(dest_dir):
         if not os.path.isfile(path):
             continue
         text = _read(path)
+        # 已打过垫片: 但要校验 shim 位置正确(必须在 require 段之后).
+        # 旧版补丁脚本曾把 shim 插到 'use strict'; 同行(行 1), 导致 LuCI require
+        # 扫描器提前 break, rpc/fs 等模块未加载 ("ReferenceError: rpc is not defined").
+        # 位置不对就重打: 移除旧 shim, 重插到正确位置。
+        lines_chk = text.split('\n')
+        shim_i = next((i for i, l in enumerate(lines_chk) if MARKER in l), None)
+        last_req_i = max((i for i, l in enumerate(lines_chk)
+                          if l.startswith("'require ") or l.startswith("'tools.")),
+                         default=None)
         if MARKER in text:
-            notes.append("%s 已打过垫片" % rel)
+            if shim_i is not None and last_req_i is not None and shim_i <= last_req_i:
+                notes.append("%s: 垫片位置不对(行 %d, require 段末行 %d), 重打" % (rel, shim_i + 1, last_req_i + 1))
+                text = _relocate_shim(text)
+                _write(path, text)
+                changed = True
+            else:
+                notes.append("%s 已打过垫片(位置正确)" % rel)
         else:
             m = re.search(r"var hosts(\s*)=(\s*)data\[0\]", text)
             if not m:
@@ -105,15 +173,27 @@ def apply(dest_dir):
                 text = (text[:m.start()] + "var hosts" + m.group(1) + "="
                         + m.group(2) + "__wcpHostHints(data[0])"
                         + text[m.end():])
-                anchor = "'use strict';"
-                if anchor in text:
-                    text = text.replace(anchor, anchor + SHIM, 1)
+                # 把 shim 插到 require 段(最后一个 'require xxx' / 'tools.xxx' 行)之后:
+                # 插到 'use strict'; 同行会让 LuCI 的 require 扫描器提前 break,
+                # 导致 rpc/fs 等模块未加载 (即 "ReferenceError: rpc is not defined").
+                lines = text.split('\n')
+                req_end = None
+                for i, l in enumerate(lines):
+                    if l.startswith("'require ") or l.startswith("'tools."):
+                        req_end = i
+                if req_end is not None:
+                    lines.insert(req_end + 1, SHIM)
+                    text = '\n'.join(lines)
                 else:
-                    alt = "return view.extend("
-                    if alt not in text:
-                        notes.append("%s: 找不到 'use strict;' 锚点, 跳过" % rel)
-                        continue
-                    text = text.replace(alt, SHIM + alt, 1)
+                    anchor = "'use strict';"
+                    if anchor in text:
+                        text = text.replace(anchor, anchor + "\n" + SHIM, 1)
+                    else:
+                        alt = "return view.extend("
+                        if alt not in text:
+                            notes.append("%s: 找不到 require 段 / 'use strict;' 锚点, 跳过" % rel)
+                            continue
+                        text = text.replace(alt, SHIM + alt, 1)
                 _write(path, text)
                 changed = True
                 notes.append("%s: hosts 兼容垫片已注入" % rel)

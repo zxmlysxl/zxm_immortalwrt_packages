@@ -6,7 +6,7 @@ PKG_NAME:=luci-app-wechatpush-pro
 # 到 9 后向前进位（如 1.2.9 -> 1.3.0）；不再靠 PKG_RELEASE 的 r 数字升版本。
 # PKG_RELEASE 固定为 1（apk/ipk 格式强制要求 -r<数字> 后缀，此处仅作打包修订号）。
 PKG_VERSION:=1.3.1
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 # 翻译包沿用应用版本号；不设置时 luci.mk 会退化成日期版本（如 0.261124.27507），
 # 与 README 中 luci-i18n-wechatpush-pro-zh-cn_1.3.1-r1_all.ipk 的命名不一致。
 PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)
