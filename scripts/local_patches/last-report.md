@@ -29,11 +29,14 @@
 
 ## 上游变更检测
 
-被同步的插件目录 26 个; 本轮改动 4 / 新增 0 / 删除 0 个文件。
+被同步的插件目录 26 个; 本轮改动 7 / 新增 0 / 删除 0 个文件。
 
-### 改动 (4)
-- bandix/openwrt-bandix/Makefile
-- openwrt-passwall-packages/shadow-tls/Makefile
-- openwrt-passwall-packages/shadowsocks-rust/Makefile
-- openwrt-passwall-packages/smartdns/Makefile
+### 改动 (7)
+- easytier/luci-app-easytier/luasrc/model/cbi/easytier.lua
+- easytier/luci-app-easytier/po/zh_Hans/easytier.po
+- easytier/luci-app-easytier/root/etc/init.d/easytier
+- istore/luci/luci-app-store/Makefile
+- istore/luci/luci-app-store/src/key-build.pub
+- openwrt-passwall-packages/v2ray-geodata/Makefile
+- openwrt-passwall-packages/xray-core/Makefile
 
