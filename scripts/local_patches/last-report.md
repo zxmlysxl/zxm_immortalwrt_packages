@@ -29,12 +29,8 @@
 
 ## 上游变更检测
 
-被同步的插件目录 26 个; 本轮改动 5 / 新增 0 / 删除 0 个文件。
+被同步的插件目录 26 个; 本轮改动 1 / 新增 0 / 删除 0 个文件。
 
-### 改动 (5)
-- luci-theme-kucat/Makefile
-- luci-theme-kucat/README.md
-- luci-theme-kucat/htdocs/luci-static/resources/menu-kucat.js
+### 改动 (1)
 - openwrt-passwall-packages/smartdns/Makefile
-- openwrt-passwall-packages/v2ray-geodata/Makefile
 
