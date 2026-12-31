@@ -1617,7 +1617,7 @@
 "openwrt-passwall-packages/sing-box/Makefile": "55f699dbe94d791347ed1b230d3d50a361a6df1e13137daaa6a7f9a41a063496",
 "openwrt-passwall-packages/smartdns/Makefile": "fe6bff704f12acdd40d0855d1f778a7dd2f20cddf4fd69d213b1873b8bedb0ca",
 "openwrt-passwall-packages/tcping/Makefile": "75be118f0f9867a323a69037095dc7f323e601b88877fc16307499322e5477ad",
-"openwrt-passwall-packages/v2ray-geodata/Makefile": "f0c5d1000dd3c817d0d74aab258e21758615f9aed2a2f240561ee4224066327c",
+"openwrt-passwall-packages/v2ray-geodata/Makefile": "dd1b34bd69a5cb687065180e952a406ef82225aadc6153001b27616bda3b3b95",
 "openwrt-passwall-packages/v2ray-plugin/Makefile": "9009882fb91fa1b8cef8261ea77d7848bab5bd2ae152e80ae990fbe944ed767b",
 "openwrt-passwall-packages/xray-core/Makefile": "7b14915670a571076a8ca93ab65a17214cfe21b84a7f13a99850a75852c505ef",
 "openwrt-passwall-packages/xray-plugin/Makefile": "b77045f4dbe6b1b54a28287173f0b23fa5a6cdfcfd68e57b6cdd48b175d1273c",
