@@ -29,8 +29,33 @@
 
 ## 上游变更检测
 
-被同步的插件目录 26 个; 本轮改动 1 / 新增 0 / 删除 0 个文件。
+被同步的插件目录 26 个; 本轮改动 21 / 新增 3 / 删除 0 个文件。
 
-### 改动 (1)
-- openwrt-passwall-packages/v2ray-geodata/Makefile
+### 改动 (21)
+- luci-app-netwizard/Makefile
+- luci-app-netwizard/htdocs/luci-static/resources/view/netwizard/netwizard.js
+- luci-app-netwizard/po/zh_Hans/netwizard.po
+- luci-app-netwizard/root/etc/init.d/netwizard
+- luci-app-netwizard/root/etc/uci-defaults/40-luci-netwizard
+- luci-app-netwizard/root/usr/share/luci/menu.d/luci-app-netwizard.json
+- luci-app-timecontrol/Makefile
+- luci-app-timecontrol/htdocs/luci-static/resources/view/timecontrol/basic.js
+- luci-app-timecontrol/po/zh_Hans/timecontrol.po
+- luci-app-timecontrol/root/etc/init.d/timecontrol
+- luci-app-timecontrol/root/usr/bin/timecontrol
+- luci-app-timecontrol/root/usr/bin/timecontrolctrl
+- luci-app-timecontrol/root/usr/share/luci/menu.d/luci-app-timecontrol.json
+- luci-theme-kucat/Makefile
+- luci-theme-kucat/htdocs/luci-static/kucat/img/bg1.jpg
+- luci-theme-kucat/htdocs/luci-static/resources/menu-kucat.js
+- luci-theme-kucat/root/etc/uci-defaults/30_luci-kucat
+- luci-theme-kucat/root/usr/share/rpcd/acl.d/luci-theme-kucat.json
+- openwrt-passwall-packages/sing-box/Makefile
+- openwrt-passwall-packages/smartdns/Makefile
+- openwrt-passwall-packages/xray-core/Makefile
+
+### 新增 (3)
+- luci-app-netwizard/README.md
+- luci-app-timecontrol/po/zh-cn/timecontrol.po
+- luci-theme-kucat/root/etc/kucat-wan-acct.sh
 
